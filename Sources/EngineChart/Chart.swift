@@ -160,6 +160,54 @@
         }
     }
 
+    // MARK: Scales of shapes, strokes and sizes
+
+    extension View {
+        /// Each series' point shape, by its name, in this order.
+        public func chartSymbolScale(_ pairs: KeyValuePairs<String, ChartSymbolShape>) -> some View {
+            chartModifier(
+                "chartSymbolScale",
+                ["domain": .array(pairs.map { .string($0.key) }), "range": .array(pairs.map { $0.value.value })]
+            )
+        }
+
+        public func chartSymbolScale(domain: [String], range: [ChartSymbolShape]) -> some View {
+            chartModifier(
+                "chartSymbolScale",
+                ["domain": .array(domain.map(ChartValue.string)), "range": .array(range.map(\.value))]
+            )
+        }
+
+        /// Shapes in turn for the series, in the order they come.
+        public func chartSymbolScale(range: [ChartSymbolShape]) -> some View {
+            chartModifier("chartSymbolScale", ["range": .array(range.map(\.value))])
+        }
+
+        /// Each series' stroke, by its name, in this order.
+        public func chartLineStyleScale(domain: [String], range: [StrokeStyle]) -> some View {
+            chartModifier(
+                "chartLineStyleScale",
+                ["domain": .array(domain.map(ChartValue.string)), "range": .array(range.map(ChartValue.stroke))]
+            )
+        }
+
+        public func chartLineStyleScale(range: [StrokeStyle]) -> some View {
+            chartModifier("chartLineStyleScale", ["range": .array(range.map(ChartValue.stroke))])
+        }
+
+        /// Each series' point area, by its name, in this order.
+        public func chartSymbolSizeScale(domain: [String], range: [CGFloat]) -> some View {
+            chartModifier(
+                "chartSymbolSizeScale",
+                ["domain": .array(domain.map(ChartValue.string)), "range": .array(range.map { .number($0) })]
+            )
+        }
+
+        public func chartSymbolSizeScale(range: [CGFloat]) -> some View {
+            chartModifier("chartSymbolSizeScale", ["range": .array(range.map { .number($0) })])
+        }
+    }
+
     // MARK: Axes and legend
 
     extension View {
@@ -283,6 +331,51 @@
             chartModifier("chartXSelection", ["value": Self.binding(value, kind: "string", ChartValue.string) { $0.string }])
         }
 
+        /// The dates a drag runs over, nil once it's let go.
+        public func chartXSelection(range: Binding<ClosedRange<Date>?>) -> some View {
+            chartModifier("chartXSelection", ["range": Self.range(range, ChartValue.date) { $0.date }])
+        }
+
+        /// The numbers a drag runs over along x, nil once it's let go.
+        public func chartXSelection(range: Binding<ClosedRange<Double>?>) -> some View {
+            chartModifier("chartXSelection", ["range": Self.range(range, ChartValue.number) { $0.number }])
+        }
+
+        /// The numbers a drag runs over up y, nil once it's let go.
+        public func chartYSelection(range: Binding<ClosedRange<Double>?>) -> some View {
+            chartModifier("chartYSelection", ["range": Self.range(range, ChartValue.number) { $0.number }])
+        }
+
+        /// A range the chart reads and writes, as the engine holds it: `{lowerBound, upperBound}`.
+        private static func range<Bound: Comparable>(
+            _ binding: Binding<ClosedRange<Bound>?>,
+            _ written: @escaping (Bound) -> ChartValue,
+            read: @escaping (ChartValue) -> Bound?
+        ) -> ChartValue {
+            .binding(
+                ChartBinding(
+                    key: AnyHashable("range \(String(describing: binding.wrappedValue))"),
+                    kind: "data",
+                    Binding(
+                        get: {
+                            binding.wrappedValue.map {
+                                .object(["lowerBound": written($0.lowerBound), "upperBound": written($0.upperBound)])
+                            } ?? .null
+                        },
+                        set: { value in
+                            guard let low = value["lowerBound"].flatMap(read), let high = value["upperBound"].flatMap(read),
+                                low <= high
+                            else {
+                                binding.wrappedValue = nil
+                                return
+                            }
+                            binding.wrappedValue = low...high
+                        }
+                    )
+                )
+            )
+        }
+
         public func chartYSelection(value: Binding<Double?>) -> some View {
             chartModifier("chartYSelection", ["value": Self.binding(value, kind: "number", ChartValue.number) { $0.number }])
         }
@@ -402,6 +495,16 @@
             -> some View
         {
             chartModifier(Self.layer("chartBackground", alignment, content))
+        }
+
+        /// A gesture over the plot, given the chart's proxy: its locations the plot's, as `proxy.value(atX:)` reads them.
+        public func chartGesture(_ gesture: @escaping (ChartProxy) -> some Gesture) -> some View {
+            let views = ChartViews(key: ChartKeys.next()) { proxy in
+                AnyView(Color.clear.contentShape(Rectangle()).gesture(gesture(ChartProxy(value: proxy ?? .null))))
+            }
+            return chartModifier(
+                ChartModifier(name: "chartGesture", arguments: ["alignment": .alignment(.topLeading)], views: ["content": views])
+            )
         }
 
         private static func layer(_ name: String, _ alignment: Alignment, _ content: @escaping (ChartProxy) -> some View)
