@@ -68,6 +68,12 @@
             return binding.binding
         }
 
+        /// What a binding holds (`ChartBinding.kind`).
+        static func bindingKind(_ value: ChartValue?) -> String? {
+            guard case .binding(let binding)? = value else { return nil }
+            return binding.kind
+        }
+
         // MARK: Made by the language that wrote them
 
         private static func made(_ value: ChartValue?) -> ChartMade? {

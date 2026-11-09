@@ -22,14 +22,20 @@ let package = Package(
     platforms: [.iOS(.v18), .macOS(.v15), .watchOS(.v11)],
     products: [
         .library(name: "EngineChart", targets: ["EngineChart"]),
+        .library(name: "EngineChartCore", targets: ["EngineChartCore"]),
         .library(name: "ChartEngine", targets: ["ChartEngine"]),
     ],
     targets: [
         // Scales, layout, thinning and drawing, on Core Graphics alone, so it tests and measures on a Mac.
         .target(name: "ChartEngine"),
-        // The chart drawn: a view of its own on iOS (`EngineChartView`), paths and words anywhere (`PlotScene`,
-        // `EngineDrawing`). Apple-only: its sources compile to nothing where SwiftUI is missing.
-        .target(name: "EngineChart", dependencies: ["ChartEngine"]),
+        // The chart drawn from its writing (`ChartNode`): a view of its own on iOS (`EngineChartView`), paths and words
+        // anywhere (`PlotScene`, `EngineDrawing`), and by Swift Charts where it's asked to. Apple-only: its sources
+        // compile to nothing where SwiftUI is missing.
+        .target(name: "EngineChartCore", dependencies: ["ChartEngine"]),
+        // Charts written in Swift as Swift Charts writes them (`Chart { BarMark(…) }.chartXAxis { … }`), drawn by the
+        // engine, in SwiftUI or UIKit (`ChartUIView`). It doesn't import Swift Charts: its names are its own.
+        .target(name: "EngineChart", dependencies: ["EngineChartCore"]),
+        .testTarget(name: "EngineChartTests", dependencies: ["EngineChart"]),
         .testTarget(name: "ChartEngineTests", dependencies: ["ChartEngine"]),
         // Swift Charts against the engine, drawn on a Mac: `swift run -c release ChartBench`.
         .executableTarget(name: "ChartBench", dependencies: ["ChartEngine"]),

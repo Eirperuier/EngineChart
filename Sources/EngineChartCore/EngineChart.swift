@@ -2091,12 +2091,7 @@
                 // holds numbers.
                 // A name where x holds names: the one whose band it's in.
                 if let selection = axes.xSelection.flatMap({ ChartValues.binding($0) }) {
-                    let kind: String? =
-                        if case .symbol(let symbol)? = axes.xSelection,
-                            case .string(let kind)? = symbol.arguments["kind"]
-                        {
-                            kind
-                        } else { nil }
+                    let kind = ChartValues.bindingKind(axes.xSelection)
                     let names = drawn.categories
                     chart.onSelect = { x in
                         selection.wrappedValue =

@@ -265,10 +265,14 @@
     /// A value a chart reads and writes: what it shows picked, where it's scrolled to.
     public struct ChartBinding: Hashable {
         public var binding: Binding<ChartValue>
+        /// What it holds: "number", "date" or "string", where that's known; a date where it isn't.
+        public var kind: String?
         /// What tells one from another: the same key, the same value written.
         public var key: AnyHashable
 
-        public init(key: AnyHashable, _ binding: Binding<ChartValue>) { (self.key, self.binding) = (key, binding) }
+        public init(key: AnyHashable, kind: String? = nil, _ binding: Binding<ChartValue>) {
+            (self.key, self.kind, self.binding) = (key, kind, binding)
+        }
         public static func == (one: Self, other: Self) -> Bool { one.key == other.key }
         public func hash(into hasher: inout Hasher) { hasher.combine(key) }
     }

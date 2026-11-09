@@ -629,7 +629,7 @@
 
         private func position(_ content: some View, _ binding: ChartValue, axis: Axis) -> AnyView {
             let value = ChartValues.binding(binding) ?? .constant(.null)
-            let kind: String? = if case .symbol(let symbol) = binding { ChartValues.string(symbol.arguments["kind"]) } else { nil }
+            let kind = ChartValues.bindingKind(binding)
             switch kind {
             case "number":
                 let number = Binding<Double>(

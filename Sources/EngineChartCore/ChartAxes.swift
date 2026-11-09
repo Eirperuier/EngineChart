@@ -544,7 +544,7 @@
 
         var body: some View {
             let value = ChartValues.binding(binding) ?? .constant(.null)
-            let kind: String? = if case .symbol(let symbol)? = binding, case .string(let kind)? = symbol.arguments["kind"] { kind } else { nil }
+            let kind = ChartValues.bindingKind(binding)
             switch kind {
             case "number":
                 select(Binding<Double?>(get: { value.wrappedValue.number }, set: { value.wrappedValue = $0.map(ChartValue.number) ?? .null }))
