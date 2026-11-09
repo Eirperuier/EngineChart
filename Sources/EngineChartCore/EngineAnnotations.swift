@@ -26,6 +26,9 @@
             case across(from: Double?, to: Double?)
             /// A bar along x (`BarMark(xStart:xEnd:y:height:)`): from its start to its end, `height` of its row.
             case row(from: Double, to: Double, height: TileDrawing.BarWidth)
+            /// A rectangle from `from` to `to` along x (`RectangleMark(xStart:xEnd:yStart:yEnd:)`), from `base` up to
+            /// its y; the plot's bottom and top where it gives none.
+            case rect(from: Double, to: Double, base: Double?)
         }
 
         /// How it's kept in the chart one way (`overflowResolution`): as Swift Charts keeps it by itself, inside
@@ -167,9 +170,16 @@
                     let row: (Double, Double)? =
                         node.component == "BarMark" && node.arguments["x"] == nil
                         ? value(node, "xStart").flatMap { from in value(node, "xEnd").map { (from, $0) } } : nil
+                    // A rectangle from its start to its end along x: its annotation by the rectangle, as Swift Charts
+                    // puts it (iOS 27, measured: `.top` over it, `.bottom` under it, `.overlay` in it; kept in the plot,
+                    // in it under its top where it reaches the plot's top).
+                    let rect: (Double, Double)? =
+                        node.component == "RectangleMark" && node.arguments["x"] == nil
+                        ? value(node, "xStart").flatMap { from in value(node, "xEnd").map { (from, $0) } } : nil
                     guard node.component.hasSuffix("Mark"),
                         let annotation = node.modifiers.last(where: { $0.name == "annotation" }),
                         let x = value(node, "x") ?? (across ? value(node, "xStart") ?? 0 : nil) ?? row?.0
+                            ?? rect.map({ ($0.0 + $0.1) / 2 })
                     else { continue }
                     let position: String =
                         if case .symbol(let symbol)? = annotation.arguments["position"] { symbol.name } else {
@@ -200,6 +210,14 @@
                     case "BarMark" where row != nil:
                         if let (from, to) = row {
                             made.mark = .row(from: from, to: to, height: ChartValues.markSize(node.arguments["height"]) ?? .ratio(0.7))
+                        }
+                    case "RectangleMark" where rect != nil:
+                        if let (from, to) = rect {
+                            made.y = [value(node, "yStart"), value(node, "yEnd")].compactMap { $0 }.max()
+                            made.mark = .rect(from: from, to: to, base: [value(node, "yStart"), value(node, "yEnd")].compactMap { $0 }.min())
+                            // Kept in the plot up and down even where it's let out (iOS 27, measured: `.top` with
+                            // `overflowResolution: .init(y: .disabled)` on one reaching the plot's top is in it).
+                            if made.overflow.y == .disabled { made.overflow.y = .automatic }
                         }
                     case "RuleMark" where across:
                         made.mark = .across(from: value(node, "xStart"), to: value(node, "xEnd"))
@@ -291,6 +309,11 @@
                 let bottom = geometry.point(x: from, y: middle - 0.5).y
                 let thick = abs(height.points(slot: bottom - top))
                 return CGRect(x: min(left, right), y: (top + bottom - thick) / 2, width: abs(right - left), height: thick)
+            case .rect(let from, let to, let base):
+                let (left, right) = (geometry.point(x: from, y: nil).x, geometry.point(x: to, y: nil).x)
+                let top = annotation.y.map { geometry.point(x: from, y: $0).y } ?? geometry.top
+                let foot = base.map { geometry.point(x: from, y: $0).y } ?? geometry.top + geometry.plot.height
+                return CGRect(x: min(left, right), y: min(top, foot), width: abs(right - left), height: abs(foot - top))
             case .across(let from, let to):
                 let left = from.map { geometry.point(x: $0, y: nil).x } ?? geometry.left - geometry.paddingStart
                 let right =
