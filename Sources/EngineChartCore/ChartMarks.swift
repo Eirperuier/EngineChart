@@ -111,6 +111,7 @@
             // The engine's own (`joined`, `blendMode`): Swift Charts draws the marks apart, each laid over those before.
             "joined": { mark, _ in mark },
             "blendMode": { mark, _ in mark },
+            "annotationKnockout": { mark, _ in mark },
             "alignsMarkStylesWithPlotArea": { mark, modifier in
                 AnyChartContent(
                     erasing: mark.alignsMarkStylesWithPlotArea(modifier.arguments["aligns"]?.isTruthy ?? true)
@@ -867,6 +868,7 @@
         /// The chart on screen, its plot's style behind it and its marks' annotations over it, where it says they stand.
         @ViewBuilder private func framed(_ chart: EngineChart, _ axes: ChartAxes) -> some View {
             chart
+                .modifier(EngineKnockouts(annotations: EngineAnnotation.of(marks), place: place))
                 .background {
                     if let style = axes.plotStyle { EnginePlotStyle(node: style, place: place) }
                     ForEach(axes.axisStyles.indices, id: \.self) { index in

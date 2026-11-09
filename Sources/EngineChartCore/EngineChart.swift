@@ -2284,6 +2284,7 @@
                             EnginePlotStyle(node: EnginePlotStyle.backdrop(chart.axes.axisStyles[index]), place: place)
                         }
                         EngineDrawingView(drawing: drawing)
+                            .modifier(EngineKnockouts(annotations: EngineAnnotation.of(chart.marks), place: place))
                         EngineAnnotations(
                             annotations: EngineAnnotation.of(chart.marks),
                             place: place,

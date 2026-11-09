@@ -180,6 +180,12 @@
             modified("joined", ["by": value?.value, "outset": .number(outset), "cornerRadius": .number(cornerRadius)])
         }
 
+        /// The chart's marks and axes cut out around this mark's annotation, `width` points across its outline, as
+        /// Health writes a value over its marks. Swift Charts draws the annotation over them.
+        public func annotationKnockout(width: CGFloat = 8) -> some ChartContent {
+            modified("annotationKnockout", ["width": .number(width)])
+        }
+
         /// Blended with the chart's marks drawn before them, as a view's blend mode blends it, the chart's marks a
         /// picture of their own: an average line `.plusDarker` over bars, a ring's middle `.destinationOut`. Swift Charts
         /// draws them as if `.normal`.

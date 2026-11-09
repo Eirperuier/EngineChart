@@ -51,6 +51,9 @@
         var content: ChartViews?
         /// A point's `.symbol { … }`: its view over the point's middle, in the chart's ink where it says none.
         var symbol = false
+        /// `annotationKnockout(width:)`: the chart's drawing cut out around it, `width` across its outline, as Health
+        /// writes a value over its marks (HealthUI's `HKStringDrawing drawStrings:outlineWidth:outlineColor:context:`).
+        var knockout: Double?
 
         /// The marks' annotations, in the order written.
         @MainActor static func of(_ marks: [ChartNode]) -> [EngineAnnotation] {
@@ -180,6 +183,9 @@
                         spacing: ChartValues.number(annotation.arguments["spacing"]).map(Double.init),
                         content: annotation.views["content"]
                     )
+                    if let knockout = node.modifiers.last(where: { $0.name == "annotationKnockout" }) {
+                        made.knockout = ChartValues.number(knockout.arguments["width"]).map(Double.init) ?? 8
+                    }
                     if let alignment = ChartValues.alignment(annotation.arguments["alignment"]) {
                         let along: Double =
                             alignment.horizontal == .leading ? 0 : alignment.horizontal == .trailing ? 1 : 0.5
@@ -226,6 +232,9 @@
         /// The color of marks that don't say theirs (`EngineChart.markColor(ink:)`): a symbol's view's, as Swift
         /// Charts colors one that says none (iOS 27, measured: not its mark's `foregroundStyle`).
         var ink: Color = .accentColor
+        /// Each drawn as what's cut out around it (`knockout`), not as itself: its shape grown half its knockout every
+        /// way, as stroking its outline that wide does.
+        var halos = false
 
         var body: some View {
             if !annotations.isEmpty, let geometry = place.geometry {
@@ -246,7 +255,9 @@
                             if across || (at.x >= plot.minX - 0.5 && at.x <= plot.maxX + 0.5) {
                                 let frame = Self.frame(annotation, at: at, geometry)
                                 Placed(annotation: annotation, frame: frame, plot: plot, chart: chart) {
-                                    if annotation.symbol {
+                                    if halos {
+                                        Self.halo(annotation)
+                                    } else if annotation.symbol {
                                         HeldViews(views: annotation.content).fixedSize().foregroundStyle(ink)
                                     } else {
                                         HeldViews(views: annotation.content).fixedSize()
@@ -285,6 +296,25 @@
                 let right =
                     to.map { geometry.point(x: $0, y: nil).x } ?? geometry.left + geometry.plot.width + geometry.paddingEnd
                 return CGRect(x: left, y: at.y, width: max(right - left, 0), height: 0)
+            }
+        }
+
+        /// What's cut out around an annotation: its views drawn again at points around a circle half its knockout
+        /// round, and around smaller ones in it, so the strokes of its letters grow solid that far every way. Its size
+        /// its views', so it's placed where they are.
+        @ViewBuilder static func halo(_ annotation: EngineAnnotation) -> some View {
+            let reach = (annotation.knockout ?? 0) / 2
+            let offsets: [CGSize] = [CGSize.zero] + [1.0, 2.0 / 3, 1.0 / 3].flatMap { share in
+                let count = share == 1 ? 16 : share > 0.5 ? 12 : 8
+                return (0..<count).map { index in
+                    let angle = Double(index) / Double(count) * 2 * .pi
+                    return CGSize(width: cos(angle) * reach * share, height: sin(angle) * reach * share)
+                }
+            }
+            ZStack {
+                ForEach(offsets.indices, id: \.self) { index in
+                    HeldViews(views: annotation.content).fixedSize().offset(offsets[index])
+                }
             }
         }
 
@@ -414,6 +444,29 @@
                     origin.x = point.x < plot.midX ? frame.maxX + gap : frame.minX - gap - width
                 }
                 return origin
+            }
+        }
+    }
+
+    /// The chart's own drawing (its marks, its axes) cut out around its annotations that say so
+    /// (`annotationKnockout(width:)`), as Health clears what it drew around a value it writes over its marks before
+    /// writing it; the annotations themselves drawn over, uncut.
+    struct EngineKnockouts: ViewModifier {
+        var annotations: [EngineAnnotation]
+        var place: EnginePlace
+
+        func body(content: Content) -> some View {
+            let knocked = annotations.filter { $0.knockout != nil }
+            if knocked.isEmpty {
+                content
+            } else {
+                // Shown everywhere else, past the chart's frame too (a label over its edge), but where they cut.
+                content.mask {
+                    EngineAnnotations(annotations: knocked, place: place, halos: true)
+                        .blendMode(.destinationOut)
+                        .background { Rectangle().padding(-1000) }
+                        .compositingGroup()
+                }
             }
         }
     }
