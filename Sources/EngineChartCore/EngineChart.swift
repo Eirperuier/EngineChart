@@ -1598,8 +1598,12 @@
                 look.blend = layer.blend
                 if layer.inUnitBands, layer.kind == .bar { look.band = layer.unit }
                 if layer.binned, layer.kind == .bar { look.bandEnds = layer.ends }
+                // Names down y written in their rows' tops, the room for them kept there; none where y's hidden, a
+                // row's bar in its middle, as Swift Charts draws it (iOS 27, measured).
+                var mark = layer.mark
+                if axes.yHidden, case .rows = mark { mark = .rows(label: 0) }
                 let drawnLayer = ChartSeries(
-                    mark: layer.mark,
+                    mark: mark,
                     color: made,
                     name: name,
                     top: top,

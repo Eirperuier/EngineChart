@@ -24,6 +24,8 @@
             case bar(width: TileDrawing.BarWidth, band: Double, base: Double)
             case place
             case across(from: Double?, to: Double?)
+            /// A bar along x (`BarMark(xStart:xEnd:y:height:)`): from its start to its end, `height` of its row.
+            case row(from: Double, to: Double, height: TileDrawing.BarWidth)
         }
 
         /// How it's kept in the chart one way (`overflowResolution`): as Swift Charts keeps it by itself, inside
@@ -158,9 +160,13 @@
                         (made.overflow, made.symbol) = ((.disabled, .disabled), true)
                         symbols.append(made)
                     }
+                    // A bar along x from its start to its end: its annotation by the bar, as Swift Charts puts it.
+                    let row: (Double, Double)? =
+                        node.component == "BarMark" && node.arguments["x"] == nil
+                        ? value(node, "xStart").flatMap { from in value(node, "xEnd").map { (from, $0) } } : nil
                     guard node.component.hasSuffix("Mark"),
                         let annotation = node.modifiers.last(where: { $0.name == "annotation" }),
-                        let x = value(node, "x") ?? (across ? value(node, "xStart") ?? 0 : nil)
+                        let x = value(node, "x") ?? (across ? value(node, "xStart") ?? 0 : nil) ?? row?.0
                     else { continue }
                     let position: String =
                         if case .symbol(let symbol)? = annotation.arguments["position"] { symbol.name } else {
@@ -185,6 +191,10 @@
                         made.overflow = (overflow(resolution.arguments["x"]), overflow(resolution.arguments["y"]))
                     }
                     switch node.component {
+                    case "BarMark" where row != nil:
+                        if let (from, to) = row {
+                            made.mark = .row(from: from, to: to, height: ChartValues.markSize(node.arguments["height"]) ?? .ratio(0.7))
+                        }
                     case "RuleMark" where across:
                         made.mark = .across(from: value(node, "xStart"), to: value(node, "xEnd"))
                     case "PointMark":
@@ -221,10 +231,11 @@
             if !annotations.isEmpty, let geometry = place.geometry {
                 GeometryReader { space in
                     let chart = CGRect(origin: .zero, size: space.size)
+                    // The plot as Swift Charts frames it, the room its x range leaves at its ends in it.
                     let plot = CGRect(
-                        x: geometry.left,
+                        x: geometry.left - geometry.paddingStart,
                         y: geometry.top,
-                        width: geometry.plot.width,
+                        width: geometry.plot.width + geometry.paddingStart + geometry.paddingEnd,
                         height: geometry.plot.height
                     )
                     ZStack(alignment: .topLeading) {
@@ -260,9 +271,19 @@
                 return CGRect(x: at.x - wide / 2, y: min(at.y, foot), width: wide, height: abs(foot - at.y))
             case .place:
                 return CGRect(origin: at, size: .zero)
+            case .row(let from, let to, let height):
+                let (left, right) = (geometry.point(x: from, y: nil).x, geometry.point(x: to, y: nil).x)
+                // Where its bar is drawn (`TileDrawing.rowsPath`): in the middle of its row a unit high, under the room
+                // for its name.
+                let middle = annotation.y ?? 0.5
+                let top = geometry.point(x: from, y: middle + 0.5).y + geometry.rowLabel
+                let bottom = geometry.point(x: from, y: middle - 0.5).y
+                let thick = abs(height.points(slot: bottom - top))
+                return CGRect(x: min(left, right), y: (top + bottom - thick) / 2, width: abs(right - left), height: thick)
             case .across(let from, let to):
-                let left = from.map { geometry.point(x: $0, y: nil).x } ?? geometry.left
-                let right = to.map { geometry.point(x: $0, y: nil).x } ?? geometry.left + geometry.plot.width
+                let left = from.map { geometry.point(x: $0, y: nil).x } ?? geometry.left - geometry.paddingStart
+                let right =
+                    to.map { geometry.point(x: $0, y: nil).x } ?? geometry.left + geometry.plot.width + geometry.paddingEnd
                 return CGRect(x: left, y: at.y, width: max(right - left, 0), height: 0)
             }
         }

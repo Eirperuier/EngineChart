@@ -77,6 +77,12 @@
         var shift = 0.0
         /// Where the plot starts down the chart.
         var top = 0.0
+        /// The room `chartXScale(range: .plotDimension(…))` leaves at the plot's start and end, outside `plot` but
+        /// in the plot as Swift Charts frames it: a rule across the plot runs through it.
+        var paddingStart = 0.0
+        var paddingEnd = 0.0
+        /// The room at the top of each row down y kept for its name (`PlotLayer.Kind.rows(label:)`), its bar under it.
+        var rowLabel = 0.0
 
         /// The point a value stands at, in the chart's own space; with no y, the plot's top.
         func point(x: Double, y: Double?) -> CGPoint {

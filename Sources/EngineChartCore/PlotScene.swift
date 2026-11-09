@@ -263,7 +263,26 @@
         /// A layer's marks in a tile, in the tile's plot; none until y's scale is set.
         func path(of tile: Int, layer: Int) -> CGPath? {
             guard scaled, layer < plots.count else { return nil }
-            return plots[layer].path(in: frame(of: tile))
+            let path = plots[layer].path(in: frame(of: tile))
+            // A level runs the plot's whole width, the room `chartXScale(range: .plotDimension(…))` leaves at its ends
+            // too, as Swift Charts draws a `RuleMark(y:)` (iOS 27, measured); the tiles lie between that room.
+            guard case .levels = plots[layer].kind, xPadding != (0, 0) else { return path }
+            let first = tile == 0
+            let last = Double(tile + 1) * visible >= end - start - (end - start) * 1e-9
+            guard first || last else { return path }
+            let widened = CGMutablePath()
+            path.applyWithBlock { element in
+                let point = element.pointee.points[0]
+                switch element.pointee.type {
+                case .moveToPoint: widened.move(to: CGPoint(x: first && point.x <= 0 ? -xPadding.0 : point.x, y: point.y))
+                case .addLineToPoint:
+                    widened.addLine(
+                        to: CGPoint(x: last && point.x >= plotSize.width - 1e-6 ? point.x + xPadding.1 : point.x, y: point.y)
+                    )
+                default: break
+                }
+            }
+            return widened
         }
 
         /// The tiles drawn scrolled `offset` along: the one showing and one either side, those x reaches.
@@ -285,7 +304,10 @@
                 warp: yWarp,
                 xWarp: xWarp,
                 shift: shift,
-                top: plotTop
+                top: plotTop,
+                paddingStart: xPadding.0,
+                paddingEnd: xPadding.1,
+                rowLabel: layers.lazy.compactMap { if case .rows(let label) = $0.mark { label } else { nil } }.first ?? 0
             )
         }
 
@@ -499,21 +521,25 @@
                             // One that would run into the label before it is left out, as Swift Charts' greedy
                             // resolution does, 4 points apart unless the card says.
                             if let apart = label.apart, covered.minX < labelEnd + apart { continue }
-                            // Not scrolling, one that would run past the chart's edge is left out, as Swift Charts leaves
-                            // it. Swift Charts' own run on past the edge, at a unit one by one; a card's are left out.
-                            if fitsEnds || unclipped, !(keepsLastLabel && label.fits), !aligned,
-                                Double(index) * width + covered.maxX > bounds.width - plotX - xPadding.0
-                            {
-                                continue
-                            }
                             // Its text's end, not its frame's, the next stands apart from (iOS 27, measured: S M T W T F
                             // in days 15 points apart, all written).
                             let ink = (label.text as NSString).size(withAttributes: [.font: label.font]).width
+                            // Not scrolling, one that would run past the chart's edge is left out, as Swift Charts leaves
+                            // it, its text's end (not its frame's slack; cut short, the cut's) past it. Swift Charts' own run on past the edge,
+                            // at a unit one by one; a card's are left out.
+                            let reaches = label.turned == 0 ? min(covered.minX + ink, covered.maxX) : covered.maxX
+                            if fitsEnds || unclipped, !(keepsLastLabel && label.fits), !aligned,
+                                Double(index) * width + reaches > bounds.width - plotX - xPadding.0 + 0.5
+                            {
+                                continue
+                            }
                             // Nor, on numbers, the one at x's end, though its line is drawn: its text's middle would be
                             // past the plot, past the room `chartXScale(range:)` leaves there where it leaves too little
-                            // (iOS 27, measured: "10" 10 points from the end left out, 11 to 30 labeled).
+                            // (iOS 27, measured: "10" 10 points from the end left out, 11 to 30 labeled). Anchored by its
+                            // end (`anchor: .topTrailing`), its text runs back from its value and is kept, as Swift Charts
+                            // keeps it.
                             if fitsEnds || unclipped, fittedSlot == nil, !before, !aligned, last,
-                                away(label.spacing.x, anchor.x) + ink / 2 > xPadding.1
+                                away(label.spacing.x, anchor.x) + ink * (0.5 - anchor.x) > xPadding.1
                             {
                                 continue
                             }
@@ -593,8 +619,15 @@
                     let marks = layers.indices.map { marksLayer($0, tile: index) }
                     let group = MarksLayer.Group()
                     group.contentsScale = traits.scale
-                    group.frame = CGRect(x: 0, y: plotTop, width: plotSize.width, height: plotSize.height)
-                        .insetBy(dx: -MarksLayer.reach, dy: -MarksLayer.reach)
+                    // Reaching past the plot as marks do, and over the room its x range leaves at its ends, where
+                    // levels run (`path(of:layer:)`).
+                    let reach = MarksLayer.reach
+                    group.frame = CGRect(
+                        x: -reach - xPadding.0,
+                        y: plotTop - reach,
+                        width: plotSize.width + xPadding.0 + xPadding.1 + 2 * reach,
+                        height: plotSize.height + 2 * reach
+                    )
                     group.members = zip(marks, layers).filter { $1.maskOf == nil }.map { ($0, $1.look.blend) }
                     group.setNeedsDisplay()
                     tile.addSublayer(group)
