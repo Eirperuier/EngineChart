@@ -1,4 +1,4 @@
-#if canImport(Charts)
+#if canImport(SwiftUI)
     public import SwiftUI
 
     /// A chart as written, the way Swift Charts writes it: a mark (`BarMark`), an axis's mark (`AxisGridLine`), a piece
@@ -279,12 +279,16 @@
 
 #endif
 
-#if canImport(Charts)
+#if canImport(SwiftUI)
     /// Views held where a chart draws them (an annotation's, a symbol's, an axis's label), made as written.
-    struct HeldViews: View {
-        var views: ChartViews?
-        var proxy: ChartValue? = nil
+    package struct HeldViews: View {
+        package var views: ChartViews?
+        package var proxy: ChartValue? = nil
 
-        var body: some View { views?.make(proxy) ?? AnyView(EmptyView()) }
+        nonisolated package init(views: ChartViews?, proxy: ChartValue? = nil) {
+            (self.views, self.proxy) = (views, proxy)
+        }
+
+        package var body: some View { views?.make(proxy) ?? AnyView(EmptyView()) }
     }
 #endif

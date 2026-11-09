@@ -1,4 +1,4 @@
-#if canImport(Charts)
+#if canImport(SwiftUI)
     import ChartEngine
     import SwiftUI
 
@@ -138,7 +138,7 @@
         var dates: Bool
         /// Each axis's names, where it holds names (`proxy.xDomain(dataType: String.self)`).
         var names: ([String], [String]) = ([], [])
-        static let space = "engineChartFrame"
+        nonisolated static let space = "engineChartFrame"
 
         func body(content: Content) -> some View {
             content

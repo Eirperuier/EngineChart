@@ -1,5 +1,6 @@
 #if canImport(UIKit) && !os(watchOS)
     import ChartEngine
+    import EngineChartCore
     import SwiftUI
 
     /// Ten years of steps as Health shows them, for ChartEngineLab's "engine-steps": a scope picked from

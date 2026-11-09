@@ -1,21 +1,21 @@
-#if canImport(Charts)
-    import Foundation
+#if canImport(SwiftUI)
+    package import Foundation
 
     /// `.chartScrollTargetBehavior(.valueAligned(…))` along x: where scrolling rests, a multiple of `unit` or a date
     /// matching `matching`, and where a swipe goes past, a page or the next `major`.
-    struct ChartScrollTarget: Equatable {
-        enum Step: Equatable {
+    package struct ChartScrollTarget: Equatable {
+        package enum Step: Equatable {
             case unit(Double)
             case matching(DateComponents)
         }
-        var step: Step
+        package var step: Step
         /// Nil: the next step; `page`: a screen's worth; else the next larger step.
-        var major: Step?
-        var page = false
+        package var major: Step?
+        package var page = false
         /// `limitBehavior: .never`: past a scroll's ends without snapping back to a step; `.always`: snapping there too.
-        var limit = "automatic"
+        package var limit = "automatic"
 
-        init(step: Step, major: Step? = nil, page: Bool = false) {
+        package init(step: Step, major: Step? = nil, page: Bool = false) {
             (self.step, self.major, self.page) = (step, major, page)
         }
 

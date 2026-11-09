@@ -1,4 +1,4 @@
-#if canImport(Charts)
+#if canImport(SwiftUI)
     import ChartEngine
     import SwiftUI
     #if canImport(UIKit)

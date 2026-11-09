@@ -1,8 +1,8 @@
 #if canImport(UIKit) && !os(watchOS)
-    import ChartEngine
+    package import ChartEngine
     import QuartzCore
     import SwiftUI
-    import UIKit
+    package import UIKit
 
     /// A chart the engine draws, scrolling through all of its series
     /// (docs/chart-engine.md §6), as Health's interactive chart does: a scroll
@@ -12,22 +12,26 @@
     /// the y axis moving to what's shown once scrolling stops, and a touch held
     /// on it picking a value. The first cut, to measure against Swift Charts;
     /// the card language doesn't reach it yet.
-    final class EngineChartView: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegate {
-        typealias Mark = PlotLayer.Kind
+    package final class EngineChartView: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegate {
+        package typealias Mark = PlotLayer.Kind
 
         typealias Layer = ChartSeries
 
         /// Where a series comes from a block at a time as the chart scrolls (docs/chart-engine.md §5),
         /// rather than all of it at once: the blocks, how far back it goes, and what loads one, from and
         /// to in seconds since 1970.
-        struct Source: Sendable {
-            var plan: BlockPlan
-            var earliest: Double
-            var load: Load
+        package struct Source: Sendable {
+            package var plan: BlockPlan
+            package var earliest: Double
+            package var load: Load
+
+            package init(plan: BlockPlan, earliest: Double, load: Load) {
+                (self.plan, self.earliest, self.load) = (plan, earliest, load)
+            }
 
             /// How a block is had: loaded here, its points given back; or asked for, its points coming
             /// later by `provide`, as a card's do once the tool's answer is in its state and drawn as marks.
-            enum Load: Sendable {
+            package enum Load: Sendable {
                 case points(@Sendable (_ from: Double, _ to: Double) async throws -> SeriesColumns)
                 case asked(@MainActor @Sendable (_ block: Int, _ from: Double, _ to: Double) -> Void)
             }
@@ -46,7 +50,7 @@
         /// How the first layer is drawn: what a pick and a swipe go by.
         var mark: Mark { layers.first?.mark ?? .line }
         /// How much of x shows at once (a month of days), in seconds.
-        private(set) var visible: Double
+        package private(set) var visible: Double
         /// For a chart that doesn't scroll: x reaches from the first bar's edge to the last's, as Swift
         /// Charts' does, worked out for the plot's width as it's laid out.
         /// A label running past the chart's edge is written all the same (marks one by one at a calendar unit).
@@ -61,7 +65,7 @@
         var centersBars = false
         /// Where a swipe comes to rest, as the card says (`chartScrollTargetBehavior`); nil, where it coasts to, as
         /// Swift Charts' (iOS 27, measured: let go still, it stays put).
-        var scrollTarget: ChartScrollTarget?
+        package var scrollTarget: ChartScrollTarget?
         /// Where what's shown started as the finger came down, for a page at a time.
         private var dragFrom = 0.0
         /// Marks drawn whole past the plot's edges, as Swift Charts draws a chart that doesn't scroll.
@@ -79,17 +83,17 @@
         private var opening: Double?
         /// What's shown: from and to, whether it's the latest stretch, whether the blocks it reaches into
         /// have all come, and the points loaded in it.
-        struct Shown {
-            var from: Double
-            var to: Double
-            var latest: Bool
-            var complete: Bool
-            var x: ArraySlice<Double>
-            var y: ArraySlice<Double>
+        package struct Shown {
+            package var from: Double
+            package var to: Double
+            package var latest: Bool
+            package var complete: Bool
+            package var x: ArraySlice<Double>
+            package var y: ArraySlice<Double>
         }
         /// Told what's shown each time it moves, when the chart opens and when blocks come, for a summary over it
         /// and a scale a card sets from it.
-        var onShown: ((Shown) -> Void)?
+        package var onShown: ((Shown) -> Void)?
         private var shown: (slot: Date, latest: Bool)?
         /// What's shown now, from the slot edge nearest its start, and whether it's the latest stretch.
         var showing: (from: Double, to: Double, latest: Bool)? {
@@ -148,18 +152,18 @@
         }
         private var speaking: (elements: [UIAccessibilityElement], key: [Double])?
 
-        override var isAccessibilityElement: Bool {
+        package override var isAccessibilityElement: Bool {
             get { false }
             set {}
         }
 
-        override var accessibilityContainerType: UIAccessibilityContainerType {
+        package override var accessibilityContainerType: UIAccessibilityContainerType {
             get { .semanticGroup }
             set {}
         }
 
         /// The marks, not the axes' values: Swift Charts gives VoiceOver its marks alone.
-        override var accessibilityElements: [Any]? {
+        package override var accessibilityElements: [Any]? {
             get {
                 let key = [start, end, Double(ticks.count)]
                 if let speaking, speaking.key == key { return speaking.elements }
@@ -183,7 +187,7 @@
             var group: CALayer?
         }
 
-        convenience init(
+        package convenience init(
             series: SeriesColumns = SeriesColumns(x: [], y: []),
             source: Source? = nil,
             mark: Mark,
@@ -315,7 +319,7 @@
         /// (SwiftUI's, a label's) neither rebuilds them nor cuts short the scale's animation.
         private var laidOut = CGSize.zero
 
-        override func layoutSubviews() {
+        package override func layoutSubviews() {
             super.layoutSubviews()
             guard bounds.size != laidOut, thinned else { return }
             let took = Lab.started()
@@ -548,7 +552,7 @@
         /// (`followScale`) where the change is animated (`withAnimation`, `.animation(_:value:)`), else at once, as
         /// Swift Charts' does; one that comes while the chart scrolls once it has come to rest. A card that sets it
         /// from what it's shown has Health's scale with Swift Charts' own modifiers.
-        func setYDomain(_ domain: ClosedRange<Double>?, animated: Bool) {
+        package func setYDomain(_ domain: ClosedRange<Double>?, animated: Bool) {
             guard domain != yDomain else { return }
             yDomain = domain
             // Nothing drawn yet: set with the first marks. Scrolling: set as it comes to rest (`rest`).
@@ -900,7 +904,7 @@
             if !asked, span.view != nil { removeGestureRecognizer(span) }
         }
 
-        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        package func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
             (gestureRecognizer === hold && other === span) || (gestureRecognizer === span && other === hold)
         }
 
@@ -1258,7 +1262,7 @@
 
         // MARK: Scrolling
 
-        func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        package func scrollViewDidScroll(_ scrollView: UIScrollView) {
             // Its size being set moves it on the way to where it's put: not a scroll.
             guard !placing else { return }
             updateTiles()
@@ -1298,19 +1302,19 @@
             )
         }
 
-        func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        package func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
             settle?.invalidate()
             dragFrom = shownRange.0 - shift
             Lab.mark("drag")
         }
 
-        func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        package func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
             if !decelerate { rest() }
         }
 
-        func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { rest() }
+        package func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { rest() }
 
-        func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { rest() }
+        package func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { rest() }
 
         /// Come to rest: where it shows is told again, now it isn't moving, and the scale follows it.
         private func rest() {
@@ -1324,7 +1328,7 @@
         }
 
         /// Where a swipe settles, as the card aligns it (`ChartScrollTarget.settle`); else where it coasts to.
-        func scrollViewWillEndDragging(
+        package func scrollViewWillEndDragging(
             _ scrollView: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>
         ) {
             let last = max(scrollView.contentSize.width - scrollView.bounds.width, 0)

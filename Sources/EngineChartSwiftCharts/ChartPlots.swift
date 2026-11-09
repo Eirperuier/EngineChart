@@ -1,5 +1,6 @@
 #if canImport(Charts)
     import Charts
+    import EngineChartCore
     import SwiftUI
 
     /// What a chart draws, in order: a mark on its own, or the marks one mark
@@ -291,7 +292,7 @@
                 {
                     return plot
                 }
-                return ChartTables.markModifiers[modifier.name]?(plot, modifier) ?? plot
+                return SwiftChartsTables.markModifiers[modifier.name]?(plot, modifier) ?? plot
             }
         }
 
@@ -474,7 +475,7 @@
         }
     }
 
-    extension ChartTables {
+    extension SwiftChartsTables {
         /// A piece of a chart: a mark, or a plot of many; a plot that can't
         /// be drawn as one draws its marks.
         @MainActor static func chartContent(_ piece: ChartPiece) -> AnyChartContent {

@@ -1,28 +1,28 @@
-#if canImport(Charts)
-    import SwiftUI
+#if canImport(SwiftUI)
+    package import SwiftUI
 
     // Values as the engine reads them where it draws: numbers, words, dates, SwiftUI's members by name, and what a
     // language made of a style, a stroke, a font or a date format (`ChartSymbol.made`).
     extension ChartValues {
-        static func number(_ value: ChartValue?) -> CGFloat? {
+        package static func number(_ value: ChartValue?) -> CGFloat? {
             value?.number.map { CGFloat($0) }
         }
 
         /// A whole number, saturating; nil for non-numbers and NaN.
-        static func integer(_ value: ChartValue?) -> Int? {
+        package static func integer(_ value: ChartValue?) -> Int? {
             guard let number = value?.number, !number.isNaN else { return nil }
             return Int(max(min(number, Double(Int32.max)), Double(Int32.min)))
         }
 
         /// Words: words as they are, anything else as written.
-        static func string(_ value: ChartValue?) -> String? {
+        package static func string(_ value: ChartValue?) -> String? {
             guard let value, !value.isNull else { return nil }
             if case .string(let string) = value { return string }
             return text(value)
         }
 
         /// A value written out: a whole number without its point, a member with what it was written with.
-        static func text(_ value: ChartValue) -> String {
+        package static func text(_ value: ChartValue) -> String {
             switch value {
             case .null: return "nil"
             case .bool(let bool): return bool ? "true" : "false"
@@ -49,7 +49,7 @@
 
         /// The date it is: a date, or words that read as one where the language that wrote them reads dates from words
         /// (`readsDate`).
-        static func date(_ value: ChartValue?) -> Date? {
+        package static func date(_ value: ChartValue?) -> Date? {
             switch value {
             case .date(let date)?: date
             case .string(let string)?: readsDate(string)
@@ -58,18 +58,18 @@
         }
 
         /// How words are read as a date (`ChartValue.readsDate`).
-        static var readsDate: (String) -> Date? { ChartValue.readsDate }
+        package static var readsDate: (String) -> Date? { ChartValue.readsDate }
 
         /// A date as the chart writes it back (a selection, a scroll position).
-        static func moment(_ date: Date) -> ChartValue { .date(date) }
+        package static func moment(_ date: Date) -> ChartValue { .date(date) }
 
-        static func binding(_ value: ChartValue?) -> Binding<ChartValue>? {
+        package static func binding(_ value: ChartValue?) -> Binding<ChartValue>? {
             guard case .binding(let binding)? = value else { return nil }
             return binding.binding
         }
 
         /// What a binding holds (`ChartBinding.kind`).
-        static func bindingKind(_ value: ChartValue?) -> String? {
+        package static func bindingKind(_ value: ChartValue?) -> String? {
             guard case .binding(let binding)? = value else { return nil }
             return binding.kind
         }
@@ -81,15 +81,15 @@
             return symbol.made
         }
 
-        static func color(_ value: ChartValue?) -> Color? { made(value)?.color }
-        static func shapeStyle(_ value: ChartValue?) -> AnyShapeStyle? { made(value)?.style }
-        static func strokeStyle(_ value: ChartValue?) -> StrokeStyle? { made(value)?.stroke }
-        static func font(_ value: ChartValue?) -> Font? { made(value)?.font }
-        static func shape(_ value: ChartValue?) -> AnyShape? { made(value)?.shape }
-        static func dateFormat(_ value: ChartValue?) -> Date.FormatStyle? { made(value)?.dateFormat }
+        package static func color(_ value: ChartValue?) -> Color? { made(value)?.color }
+        package static func shapeStyle(_ value: ChartValue?) -> AnyShapeStyle? { made(value)?.style }
+        package static func strokeStyle(_ value: ChartValue?) -> StrokeStyle? { made(value)?.stroke }
+        package static func font(_ value: ChartValue?) -> Font? { made(value)?.font }
+        package static func shape(_ value: ChartValue?) -> AnyShape? { made(value)?.shape }
+        package static func dateFormat(_ value: ChartValue?) -> Date.FormatStyle? { made(value)?.dateFormat }
 
         /// A gradient's stops or colors as written (`LinearGradient(colors:…)`, `stops:`, `Gradient(…)`).
-        static func gradient(_ arguments: [String: ChartValue]) -> Gradient? {
+        package static func gradient(_ arguments: [String: ChartValue]) -> Gradient? {
             if case .symbol(let gradient)? = arguments["gradient"] { return self.gradient(gradient.arguments) }
             // `.colorSpace(…)` on a gradient: the gradient it's called on.
             if case .symbol(let base)? = arguments["self"] { return self.gradient(base.arguments) }
@@ -107,7 +107,7 @@
 
         // MARK: SwiftUI's members by name
 
-        static func alignment(_ value: ChartValue?) -> Alignment? {
+        package static func alignment(_ value: ChartValue?) -> Alignment? {
             switch name(value) {
             case "center": .center
             case "leading": .leading
@@ -128,7 +128,7 @@
             }
         }
 
-        static func unitPoint(_ value: ChartValue?) -> UnitPoint? {
+        package static func unitPoint(_ value: ChartValue?) -> UnitPoint? {
             guard case .symbol(let symbol)? = value else { return nil }
             switch symbol.name {
             case "zero": return .zero
@@ -147,7 +147,7 @@
             }
         }
 
-        static func axes(_ value: ChartValue?) -> Axis.Set? {
+        package static func axes(_ value: ChartValue?) -> Axis.Set? {
             if case .array(let items)? = value {
                 return items.reduce(into: Axis.Set()) { set, item in axes(item).map { set.formUnion($0) } }
             }

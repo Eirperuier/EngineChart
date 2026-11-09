@@ -1,5 +1,6 @@
 #if canImport(Charts)
     import Charts
+    import EngineChartCore
     import SwiftUI
 
     /// Points' annotations, placed by the chart rather than each by its own

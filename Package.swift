@@ -23,15 +23,19 @@ let package = Package(
     products: [
         .library(name: "EngineChart", targets: ["EngineChart"]),
         .library(name: "EngineChartCore", targets: ["EngineChartCore"]),
+        .library(name: "EngineChartSwiftCharts", targets: ["EngineChartSwiftCharts"]),
         .library(name: "ChartEngine", targets: ["ChartEngine"]),
     ],
     targets: [
         // Scales, layout, thinning and drawing, on Core Graphics alone, so it tests and measures on a Mac.
         .target(name: "ChartEngine"),
         // The chart drawn from its writing (`ChartNode`): a view of its own on iOS (`EngineChartView`), paths and words
-        // anywhere (`PlotScene`, `EngineDrawing`), and by Swift Charts where it's asked to. Apple-only: its sources
-        // compile to nothing where SwiftUI is missing.
+        // anywhere (`PlotScene`, `EngineDrawing`). It doesn't import Swift Charts, so what calls it doesn't load it.
+        // Apple-only: its sources compile to nothing where SwiftUI is missing.
         .target(name: "EngineChartCore", dependencies: ["ChartEngine"]),
+        // The same writing drawn by Swift Charts, for a lab to set beside the engine's (`chartEngine` false): linked
+        // only where it's installed (`SwiftChartsLab.install()`, PageLab and CardLab), never in an app.
+        .target(name: "EngineChartSwiftCharts", dependencies: ["EngineChartCore", "ChartEngine"]),
         // Charts written in Swift as Swift Charts writes them (`Chart { BarMark(…) }.chartXAxis { … }`), drawn by the
         // engine, in SwiftUI or UIKit (`ChartUIView`). It doesn't import Swift Charts: its names are its own.
         .target(name: "EngineChart", dependencies: ["EngineChartCore"]),

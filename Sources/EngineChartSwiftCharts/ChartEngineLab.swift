@@ -2,6 +2,7 @@
     public import SwiftUI
     import Charts
     import ChartEngine
+    import EngineChartCore
     import QuartzCore
     import UIKit
 

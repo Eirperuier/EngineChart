@@ -1,5 +1,5 @@
-#if canImport(Charts)
-    import CoreGraphics
+#if canImport(SwiftUI)
+    package import CoreGraphics
     import SwiftUI
     #if canImport(UIKit)
         import UIKit
@@ -106,14 +106,14 @@
 
     /// The longest each step of the engine's chart has taken on the main thread, by name, for the
     /// frame monitor to write beside the frames.
-    @MainActor enum Lab {
-        static var slowest: [String: Double] = [:]
-        static var counts: [String: Int] = [:]
+    @MainActor package enum Lab {
+        package static var slowest: [String: Double] = [:]
+        package static var counts: [String: Int] = [:]
         /// When things happened, for lining up late frames: seconds since the monitor started, and what.
-        static var marks: [[String: Any]] = []
-        static var began: CFTimeInterval = 0
+        package static var marks: [[String: Any]] = []
+        package static var began: CFTimeInterval = 0
         /// The time now, as the frame monitor's display link reads it.
-        static var now: CFTimeInterval {
+        package static var now: CFTimeInterval {
             #if os(watchOS)
                 ProcessInfo.processInfo.systemUptime
             #else
@@ -121,14 +121,14 @@
             #endif
         }
 
-        static func mark(_ what: String) {
+        package static func mark(_ what: String) {
             guard began > 0 else { return }  // only while a frame monitor measures
             marks.append(["t": ((now - began) * 100).rounded() / 100, "what": what])
         }
 
-        static func started() -> CFTimeInterval { now }
+        package static func started() -> CFTimeInterval { now }
 
-        static func note(_ step: String, since start: CFTimeInterval) {
+        package static func note(_ step: String, since start: CFTimeInterval) {
             let ms = (now - start) * 1000
             slowest[step] = max(slowest[step] ?? 0, ms)
             counts[step, default: 0] += 1
