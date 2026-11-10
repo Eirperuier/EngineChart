@@ -673,7 +673,8 @@
                         (layer.xInPlot, layer.yInPlot, layer.span, layer.centered) = (xInPlot, yInPlot, span, centered)
                         // Across the whole plot the way it isn't plotted.
                         if xInPlot || yInPlot, kind == .bar || kind == .row { layer.barWidth = .ratio(1) }
-                        if let ruleHeight { (layer.rectHeight, layer.rule) = (ruleHeight, true) }
+                        // A rule along x as thick as its `lineStyle` says (Swift Charts' own 2 where none is written).
+                        if let ruleHeight { (layer.rectHeight, layer.rule) = (layer.lineStyle.map { Double($0.lineWidth) } ?? ruleHeight, true) }
                         if kind == .rect, ruleHeight == nil {
                             // At a name, its share of the name's band (0.7, as a bar's); at a value, as wide (high) as
                             // written, else Swift Charts' own; at a calendar unit, its share of it.
