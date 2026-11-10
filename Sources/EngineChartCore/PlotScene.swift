@@ -545,6 +545,13 @@
                             {
                                 continue
                             }
+                            // Nor one anchored by its end that would run back past the chart's start, as the first
+                            // value's does (iOS 27, measured: `anchor: .topTrailing` leaves the first label out).
+                            if fitsEnds || unclipped, !aligned, anchor.x > 0.5,
+                                covered.minX < -plotX - Double(index) * width - 0.5
+                            {
+                                continue
+                            }
                             // Nor, on numbers, the one at x's end, though its line is drawn: its text's middle would be
                             // past the plot, past the room `chartXScale(range:)` leaves there where it leaves too little
                             // (iOS 27, measured: "10" 10 points from the end left out, 11 to 30 labeled). Anchored by its

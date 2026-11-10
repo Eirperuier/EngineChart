@@ -58,7 +58,10 @@ public enum AxisValues: Sendable, Equatable {
         case .step(let step):
             return AxisValues.step(step).numbers(start, end).filter { $0 < end }
         case .listed(let values):
-            return values.filter { $0 >= start && $0 < end }
+            // Written ones up to and with the end: one there is labeled where its label fits, aligned or anchored by its
+            // end (iOS 27, measured: [start, middle, end] with `preset: .aligned` or `anchor: .topTrailing` labels all
+            // three; with neither the end's label runs past the chart and is left out).
+            return values.filter { $0 >= start && $0 <= end }
         }
     }
 
