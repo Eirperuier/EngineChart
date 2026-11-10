@@ -1,4 +1,4 @@
-#if canImport(Charts)
+#if canImport(Charts) && !NO_SWIFT_CHARTS
     import ChartEngine
     import Charts
     import EngineChartCore

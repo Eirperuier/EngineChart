@@ -34,7 +34,9 @@ let package = Package(
         // Apple-only: its sources compile to nothing where SwiftUI is missing.
         .target(name: "EngineChartCore", dependencies: ["ChartEngine"]),
         // The same writing drawn by Swift Charts, for a lab to set beside the engine's (`chartEngine` false): linked
-        // only where it's installed (`SwiftChartsLab.install()`, PageLab and CardLab), never in an app.
+        // only where it's installed (`SwiftChartsLab.install()`, PageLab and CardLab), never in an app. Built with
+        // NO_SWIFT_CHARTS it's only the frame timing (`FrameMonitor`): a simulator app that loads Swift Charts takes a
+        // second longer to start (PageLab's page.sh, unless its run sets the engine beside Swift Charts).
         .target(name: "EngineChartSwiftCharts", dependencies: ["EngineChartCore", "ChartEngine"]),
         // Charts written in Swift as Swift Charts writes them (`Chart { BarMark(…) }.chartXAxis { … }`), drawn by the
         // engine, in SwiftUI or UIKit (`ChartUIView`). It doesn't import Swift Charts: its names are its own.
