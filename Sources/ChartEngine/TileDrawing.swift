@@ -339,6 +339,20 @@ public enum TileDrawing {
         return path
     }
 
+    /// Rules along x (`RuleMark(xStart:xEnd:y:)` with dashes) as lines along their middles, from each x to its end's x
+    /// at its y, for their `lineStyle` to stroke, dashes and all, as Swift Charts strokes them (iOS 27, measured).
+    public static func rulesPath(_ tops: SeriesColumns, ends: SeriesColumns, in frame: TileFrame) -> CGPath {
+        let path = CGMutablePath()
+        for index in 0..<min(tops.count, ends.count) {
+            let (left, right) = (frame.x(tops.x[index]), frame.x(ends.x[index]))
+            guard max(left, right) >= 0, min(left, right) <= frame.size.width else { continue }
+            let y = frame.y(tops.y[index])
+            path.move(to: CGPoint(x: left, y: y))
+            path.addLine(to: CGPoint(x: right, y: y))
+        }
+        return path
+    }
+
     /// `RectangleMark`s: each from its x to its end's x and from its end's y up to its y; one at a value
     /// rather than across is `width` (`height`) points around it.
     /// A `.capsule` is a rule's line along x: round at its ends, which reach half its height past them.

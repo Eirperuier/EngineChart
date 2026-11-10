@@ -1587,6 +1587,8 @@
                     layer.kind == .rect
                     ? (layer.rule ? .capsule : .flat) : layer.span ? .span : under.contains(index) ? .flat : .standing
                 look.yInPlot = layer.yInPlot
+                // Dashed, a rule along x is stroked, as its dashes need.
+                look.strokedRule = layer.kind == .rect && layer.rule && !(layer.lineStyle?.dash.isEmpty ?? true)
                 look.width = layer.barWidth ?? .automatic
                 look.cornerRadius = layer.cornerRadius ?? 1.5
                 look.curve = layer.curve ?? .linear

@@ -716,7 +716,7 @@
             var style = Style()
             // See-through, each mark is drawn over the others, so where they overlap they build up, as Swift Charts' do
             // (iOS 27, measured, `compositingLayer()` or not).
-            let translucent = drawn.mark.filled && drawn.color.cgColor.alpha < 1 && !drawn.look.hollow
+            let translucent = drawn.mark.filled && !drawn.look.strokedRule && drawn.color.cgColor.alpha < 1 && !drawn.look.hollow
             style.drawsItself = translucent || drawn.blur != nil || drawn.fill != nil
             // A joined band is one shape, filled at once.
             style.whole = drawn.look.join != nil
@@ -735,11 +735,13 @@
                 (style.stroke, style.lineWidth, style.join) = (color, drawn.look.border ?? 2, .round)
             case .points where drawn.look.border != nil:
                 (style.fill, style.stroke, style.lineWidth, style.join) = (nil, color, drawn.look.border ?? 1, .round)
+            case .rects where drawn.look.strokedRule:
+                (style.fill, style.stroke, style.lineWidth) = (nil, color, 2)
             case .bars, .points, .area, .rects, .rows, .band:
                 style.fill = color
             }
             // As the card's `lineStyle`, Swift Charts' 2 for a line or a rule where it gave none (iOS 27, measured).
-            if let stroke = drawn.stroke, drawn.mark.strokedLines {
+            if let stroke = drawn.stroke, drawn.mark.strokedLines || drawn.look.strokedRule {
                 (style.lineWidth, style.cap, style.dash) = (stroke.width, stroke.cap, stroke.dash)
             }
             if style.drawsItself {

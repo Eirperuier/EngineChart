@@ -65,6 +65,9 @@ public struct PlotLayer: Sendable {
         public var offset = CGSize.zero
         public var edges = MarkEdges()
         public var clip: MarkClip?
+        /// A rule along x stroked along its middle rather than filled, for the dashes of its `lineStyle`
+        /// (`RuleMark(xStart:xEnd:y:)`, `TileDrawing.rulesPath`).
+        public var strokedRule = false
         /// Its bars each in their own unit's span of the calendar, a month 28 to 31 days, a day 23 to 25 hours,
         /// as Swift Charts draws marks one by one at a unit (iOS 27, measured); nil, each its slot.
         public var band: Calendar.Component?
@@ -208,6 +211,8 @@ public struct PlotLayer: Sendable {
         case .marks: TileDrawing.marksPath(top.series.x, in: frame)
         case .spans(let offset):
             TileDrawing.spansPath(top.series, bases: base?.series ?? top.series, offset: offset, in: frame)
+        case .rects where look.strokedRule:
+            TileDrawing.rulesPath(top.series, ends: base?.series ?? top.series, in: frame)
         case .rects(let width, let height) where look.join != nil:
             TileDrawing.joinedRectsPath(
                 top.series, ends: base?.series ?? top.series, width: width, height: height, edges: look.edges,
@@ -230,7 +235,8 @@ public struct PlotLayer: Sendable {
     public var stroked: Bool {
         switch kind {
         case .line, .levels, .marks, .spans, .curve: true
-        case .bars, .area, .points, .rects, .rows, .band: false
+        case .rects: look.strokedRule
+        case .bars, .area, .points, .rows, .band: false
         }
     }
 }

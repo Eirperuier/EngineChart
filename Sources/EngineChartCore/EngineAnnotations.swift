@@ -293,7 +293,7 @@
 
         /// Whether it's offered its mark's room (`Placed`): in a bar or a rectangle (`.overlay`), as Swift Charts offers
         /// it; else it's as big as it is.
-        static func offersMark(_ annotation: EngineAnnotation) -> Bool {
+        nonisolated static func offersMark(_ annotation: EngineAnnotation) -> Bool {
             guard annotation.position == "overlay" else { return false }
             switch annotation.mark {
             case .bar, .row, .rect: return true
