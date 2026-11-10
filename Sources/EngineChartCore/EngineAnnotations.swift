@@ -277,6 +277,8 @@
                                         Self.halo(annotation)
                                     } else if annotation.symbol {
                                         HeldViews(views: annotation.content).fixedSize().foregroundStyle(ink)
+                                    } else if Self.offersMark(annotation) {
+                                        HeldViews(views: annotation.content)
                                     } else {
                                         HeldViews(views: annotation.content).fixedSize()
                                     }
@@ -286,6 +288,16 @@
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
+            }
+        }
+
+        /// Whether it's offered its mark's room (`Placed`): in a bar or a rectangle (`.overlay`), as Swift Charts offers
+        /// it; else it's as big as it is.
+        static func offersMark(_ annotation: EngineAnnotation) -> Bool {
+            guard annotation.position == "overlay" else { return false }
+            switch annotation.mark {
+            case .bar, .row, .rect: return true
+            case .point, .place, .across: return false
             }
         }
 
@@ -355,8 +367,16 @@
             }
 
             func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+                // In its mark (`.overlay`, by a bar or a rectangle), it's offered the mark less `spacing` (4) all round,
+                // as Swift Charts offers it (iOS 27, measured: in a bar 60 points square a `Color` is 52 square); by its
+                // side, nothing (a `Color` is 10 square).
+                let gap = annotation.spacing ?? 4
+                var offered = ProposedViewSize.unspecified
+                if EngineAnnotations.offersMark(annotation) {
+                    offered = ProposedViewSize(width: max(frame.width - 2 * gap, 0), height: max(frame.height - 2 * gap, 0))
+                }
                 for subview in subviews {
-                    let size = subview.sizeThatFits(.unspecified)
+                    let size = subview.sizeThatFits(offered)
                     let origin = Self.placed(annotation, size: size, frame: frame, plot: plot, chart: chart)
                     subview.place(
                         at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y),
