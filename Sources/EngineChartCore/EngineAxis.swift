@@ -78,6 +78,8 @@
             /// How far from the label before it one must stand to be shown (`collisionResolution: .greedy`), nil
             /// shown however close (`.automatic`, `.disabled`, `.truncate`, iOS 27, measured: overlapping).
             var apart: Double? = 4
+            /// `.greedy(priority:)`: kept before those of lower priority it runs into, whatever their order.
+            var priority = 0.0
             /// Cut short with an ellipsis to the step to the next value, as Swift Charts' own labels on x are
             /// (no `AxisValueLabel` written, iOS 27, measured: "25,…" "Oct 20…", never left out).
             var fits = false
@@ -370,6 +372,10 @@
                 var font = Self.labelFont
                 let orientation: String? = if case .symbol(let symbol)? = arguments["orientation"] { symbol.name } else { nil }
                 let turned = orientation == "vertical" ? 1 : orientation == "verticalReversed" ? -1 : 0
+                let priority: Double =
+                    if case .symbol(let greedy)? = arguments["collisionResolution"], greedy.name == "greedy" {
+                        ChartValues.number(greedy.arguments["priority"]).map(Double.init) ?? 0
+                    } else { 0 }
                 let apart: Double? =
                     switch arguments["collisionResolution"] {
                     case .symbol(let greedy)? where greedy.name == "greedy":
@@ -391,7 +397,7 @@
                             ChartValues.number(arguments["horizontalSpacing"]).map(Double.init),
                             ChartValues.number(arguments["verticalSpacing"]).map(Double.init)
                         ),
-                        turned: turned, apart: apart
+                        turned: turned, apart: apart, priority: priority
                     )
                 )
             default: return nil

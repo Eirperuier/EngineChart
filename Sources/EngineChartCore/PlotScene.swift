@@ -428,7 +428,9 @@
             // Fitted to its bars, a unit's marks stand at its bar's middle, as Swift Charts' do.
             let shift = self.shift
             for axis in xAxes {
-                var labelEnd = -Double.infinity
+                /// The labels that would be drawn, each where it'd stand, before those that run into others are left out
+                /// (`kept`): its words, its text's start and end, how far apart from others it must stand, its priority.
+                var candidates: [(words: Words, start: Double, end: Double, apart: Double?, priority: Double)] = []
                 // Fitted, the last bar's mark stands on the plot's end, and is drawn there.
                 let past =
                     fitsEnds && index == Int(((end - start) / visible).rounded(.up)) - 1 ? (end - start) * 1e-6 : 0
@@ -499,6 +501,19 @@
                                 let position = CGPoint(x: origin.x + across, y: origin.y + down)
                                 words.turned = (Double(label.turned) * .pi / 2, position)
                             }
+                            // Aligned (`preset: .aligned`), not scrolling, one past the chart's edge is moved back in, its
+                            // text's end at the edge, the first's start at the chart's start, as Swift Charts aligns them.
+                            if aligned, fitsEnds || unclipped, label.turned == 0 {
+                                let ink = (label.text as NSString).size(withAttributes: [.font: label.font]).width
+                                let right = bounds.width - plotX - xPadding.0 - Double(index) * width
+                                let left = -plotX - Double(index) * width
+                                let end = words.frame.minX + min(ink, words.frame.width)
+                                if end > right {
+                                    words.frame.origin.x -= end - right
+                                } else if words.frame.minX < left {
+                                    words.frame.origin.x += left - words.frame.minX
+                                }
+                            }
                             // What it covers, turned or not.
                             var covered = words.frame
                             if let turned = words.turned {
@@ -518,9 +533,6 @@
                                     covered = words.frame
                                 }
                             }
-                            // One that would run into the label before it is left out, as Swift Charts' greedy
-                            // resolution does, 4 points apart unless the card says.
-                            if let apart = label.apart, covered.minX < labelEnd + apart { continue }
                             // Its text's end, not its frame's, the next stands apart from (iOS 27, measured: S M T W T F
                             // in days 15 points apart, all written).
                             let ink = (label.text as NSString).size(withAttributes: [.font: label.font]).width
@@ -543,13 +555,37 @@
                             {
                                 continue
                             }
-                            labelEnd = label.turned == 0 ? covered.minX + ink : covered.maxX
-                            marks.words.append(words)
+                            candidates.append(
+                                (words, covered.minX, label.turned == 0 ? covered.minX + ink : covered.maxX, label.apart, label.priority)
+                            )
                         }
                     }
                 }
+                marks.words += Self.kept(candidates)
             }
             return marks
+        }
+
+        /// The labels an axis draws of those that would be (`candidates`, in the order along it): one that runs into a
+        /// label kept before it is left out, as Swift Charts' greedy resolution leaves it, 4 points apart unless the card
+        /// says; those of higher `priority` (`.greedy(priority:)`) kept first, those of the same in order along the axis.
+        static func kept(
+            _ candidates: [(words: Words, start: Double, end: Double, apart: Double?, priority: Double)]
+        ) -> [Words] {
+            var spans: [(start: Double, end: Double)] = []
+            var keep = Array(repeating: false, count: candidates.count)
+            let order = candidates.indices.sorted { (-candidates[$0].priority, $0) < (-candidates[$1].priority, $1) }
+            for index in order {
+                let label = candidates[index]
+                if let apart = label.apart,
+                    spans.contains(where: { label.start < $0.end + apart && $0.start < label.end + apart })
+                {
+                    continue
+                }
+                keep[index] = true
+                spans.append((label.start, label.end))
+            }
+            return candidates.indices.filter { keep[$0] }.map { candidates[$0].words }
         }
 
         // MARK: How marks are drawn
