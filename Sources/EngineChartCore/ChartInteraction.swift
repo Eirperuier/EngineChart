@@ -2,8 +2,7 @@
     package import SwiftUI
 
     /// Interacting with a chart: `.chartGesture { proxy in … }` over the plot, `.chartPlotStyle { plot in … }`
-    /// and `.chartXSelection(range:)` (StandardCatalog+ChartInteraction), as the engine takes them; Swift Charts'
-    /// own where a lab installs it (`ChartTables.swiftCharts`).
+    /// and `.chartXSelection(range:)` (StandardCatalog+ChartInteraction), as the engine takes them.
     extension ChartTables {
         static let chartInteractionModifiers: [String: Modifier] = [
             // A clear plot-sized view with the gesture (Lowering+ChartInteraction), over the plot: its

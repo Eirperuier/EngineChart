@@ -1,4 +1,4 @@
-#if canImport(UIKit) && !os(watchOS) && !NO_SWIFT_CHARTS
+#if canImport(UIKit) && !os(watchOS)
     import ChartEngine
     import EngineChartCore
     import SwiftUI

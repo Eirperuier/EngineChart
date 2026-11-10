@@ -1,17 +1,15 @@
-#if canImport(UIKit) && !os(watchOS) && !NO_SWIFT_CHARTS
+#if canImport(UIKit) && !os(watchOS)
     public import SwiftUI
-    import Charts
     import ChartEngine
     import EngineChartCore
     import QuartzCore
     import UIKit
 
-    /// The engine's scrolling chart against Swift Charts' on the same series,
-    /// for PageLab to swipe through and time (docs/chart-engine.md §8): ten
-    /// years of days as bars a month at a time, or ten years of hours as a line
-    /// a week at a time. The frames are written to `out` as they're shown.
+    /// The engine's scrolling chart, for PageLab to swipe through and time (docs/chart-engine.md §8): ten years of days
+    /// as bars a month at a time, or ten years of hours as a line a week at a time. The frames are written to `out` as
+    /// they're shown. (Swift Charts' beside it went with the Swift Charts path; its numbers are in §8.)
     public struct ChartEngineLab: View {
-        /// "engine-bars", "charts-bars", "engine-line" or "charts-line"; "engine-steps" Health's steps chart
+        /// "engine-bars" or "engine-line"; "engine-steps" Health's steps chart
         /// with its scopes and summary (ChartEngineScopes); "empty" draws nothing, to time the screen alone.
         let kind: String
         let out: URL?
@@ -80,10 +78,8 @@
                     if kind == "empty" {
                         // Nothing drawn: what launching and showing the screen costs by itself.
                         Color.clear
-                    } else if kind.hasPrefix("engine") {
-                        EngineChart(points: points, hours: hours)
                     } else {
-                        SwiftChart(points: points, hours: hours)
+                        EngineChart(points: points, hours: hours)
                     }
                 }
                 .frame(height: 260)
@@ -116,35 +112,6 @@
             }
 
             func updateUIView(_ view: EngineChartView, context: Context) {}
-        }
-
-        struct SwiftChart: View {
-            let points: [(date: Date, value: Double)]
-            let hours: Bool
-
-            struct Point: Identifiable {
-                let id: Int
-                let date: Date
-                let value: Double
-            }
-
-            var body: some View {
-                let data = points.enumerated().map { Point(id: $0.offset, date: $0.element.date, value: $0.element.value) }
-                let shown = hours ? 7 * day : 30 * day
-                Chart {
-                    if hours {
-                        LinePlot(data, x: .value("Hour", \.date), y: .value("Heart rate", \.value))
-                            .foregroundStyle(.red)
-                    } else {
-                        BarPlot(data, x: .value("Day", \.date, unit: .day), y: .value("Steps", \.value))
-                            .foregroundStyle(.orange)
-                    }
-                }
-                .chartScrollableAxes(.horizontal)
-                .chartXVisibleDomain(length: shown)
-                .chartScrollPosition(initialX: data.last.map { $0.date.addingTimeInterval(-shown) } ?? .now)
-                .chartScrollTargetBehavior(.valueAligned(matching: DateComponents(hour: 0)))
-            }
         }
     }
 #endif

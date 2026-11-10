@@ -42,17 +42,9 @@
             AnyView(view.modifier(ScaleMapping(mapping: modifier.functions["mapping"], scale: scale)))
         }
 
-        /// Each chart modifier as the engine takes it, then as Swift Charts does where a lab installs it
-        /// (`swiftCharts`).
-        public static let chartViewModifiers: [String: Modifier] = Dictionary(
-            uniqueKeysWithValues: chartInteractionModifiers.merging(chartAxisModifiers) { first, _ in first }.map { name, engine in
-                let both: Modifier = { view, modifier in
-                    let drawn = engine(view, modifier)
-                    return swiftCharts?.viewModifiers[name]?(drawn, modifier) ?? drawn
-                }
-                return (name, both)
-            }
-        )
+        /// Each chart modifier as the engine takes it.
+        public static let chartViewModifiers: [String: Modifier] =
+            chartInteractionModifiers.merging(chartAxisModifiers) { first, _ in first }
 
         /// `chartXAxisLabel("Day", position: .bottom)`'s title.
         private static func title(_ modifier: ChartModifier) -> ChartAxes.Title {

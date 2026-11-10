@@ -6,8 +6,7 @@
     #endif
 
     /// A Chart of its marks as written (`ChartNode`s: `BarMark`, `LineMark`… and what holds them), drawn by the
-    /// engine (`chartEngine`, the default) or by Swift Charts; the chart's modifiers are the view's (`chartXScale`,
-    /// `chartXAxis`…, `ChartTables.chartViewModifiers`).
+    /// engine; the chart's modifiers are the view's (`chartXScale`, `chartXAxis`…, `ChartTables.chartViewModifiers`).
     public struct ChartView: View {
         var marks: [ChartNode]
 
@@ -42,23 +41,20 @@
         /// and a word under it. Along x, wider where its name is.
         nonisolated package static let band = 28.0
 
-        @Environment(\.chartEngine) private var chartEngine
         @Environment(\.dynamicTypeSize) private var typeSize
 
         public var body: some View {
-            // The engine draws every chart (docs/chart-engine.md §7); Swift Charts only where a lab installed it
-            // (`ChartTables.swiftCharts`) and asks for it, to set the two side by side. Into an image too, and where
-            // WidgetKit draws: its views drawn there as they open (EngineStill).
-            let engine = chartEngine || ChartTables.swiftCharts == nil
-            if engine, EnginePie.holds(marks) {
+            // The engine draws every chart (docs/chart-engine.md §7): into an image too, and where WidgetKit draws, its
+            // views drawn there as they open (EngineStill).
+            if EnginePie.holds(marks) {
                 ComfortableChart(rows: 0) { EnginePie(marks: marks, axes: engineAxes(axes)) }
                     .modifier(EngineLayers(layers: axes.overlays, place: place, dates: false))
-            } else if engine {
+            } else {
                 // `chartPlotStyle`'s plot behind the marks, as high as it says (the x axis's labels under it).
                 let height = EnginePlotStyle.height(axes.plotStyle)
                     .map { CGFloat($0 + (axes.xHidden ? 0 : PlotScene.axisHeight)) }
                 // As high as reads well where it's offered all there is, its titles and legend in that, as
-                // Swift Charts' are on the Swift Charts path.
+                // Swift Charts' are.
                 ComfortableChart(rows: Self.categories(marks, "y")) {
                     EngineChartFrame(marks: marks, axes: axes, place: place) {
                         ZStack {
@@ -96,8 +92,6 @@
                         names: (Self.names(marks, "x"), Self.names(marks, "y"))
                     )
                 )
-            } else {
-                ChartTables.swiftCharts?.chart(marks)
             }
         }
 
@@ -350,7 +344,7 @@
         }
 
         /// The axes the engine draws with: the numbers' domains a card wrote each widened to take in every value its
-        /// marks plot (`widened`), as on the Swift Charts path, a model's domain narrower than its data meaning its
+        /// marks plot (`widened`), as Swift Charts widens them, a model's domain narrower than its data meaning its
         /// data in the chart (cards.md); and the colors of what the card reads on, for its marks (`ChartAxes.ink`).
         fileprivate func engineAxes(_ axes: ChartAxes) -> ChartAxes {
             var axes = axes

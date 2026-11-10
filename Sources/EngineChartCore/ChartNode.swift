@@ -3,8 +3,7 @@
 
     /// A chart as written, the way Swift Charts writes it: a mark (`BarMark`), an axis's mark (`AxisGridLine`), a piece
     /// of an axis's label (`Text`), each with its arguments by name, what it holds (a `mask`'s marks, an `AxisMarks`'
-    /// marks), and its modifiers in the order written. What the engine draws from (`EngineChartView`), and what Swift
-    /// Charts draws from where it's asked to (`ChartView`'s Swift Charts path).
+    /// marks), and its modifiers in the order written. What the engine draws from (`EngineChartView`).
     /// Values are Swift's (`ChartValue`): a style a `Color` or an `AnyShapeStyle`, a stroke a `StrokeStyle`; how a
     /// language writes them is its own to read (the cards' renderer, CardUI, reads the card language's).
     public struct ChartNode: Hashable, Identifiable, @unchecked Sendable {
