@@ -1302,7 +1302,10 @@
             // A domain sets where it starts, as Swift Charts': marks before it are left out of the scroll.
             if let dates = axes.xDates {
                 first = dates.lowerBound.timeIntervalSince1970
-                last = max(last, dates.upperBound.timeIntervalSince1970)
+                // Nothing drawn, only axes: the domain is all of it (the moment `first` began at would stretch it).
+                last =
+                    drawn.reach == nil && functions == nil
+                    ? dates.upperBound.timeIntervalSince1970 : max(last, dates.upperBound.timeIntervalSince1970)
             }
             let scrolls = axes.scroll?.contains(.horizontal) == true
             // Names along x run from the first band's start to the last's end; nothing along x, the plot's width.
