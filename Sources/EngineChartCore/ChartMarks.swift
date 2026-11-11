@@ -15,14 +15,13 @@
             marks = ChartMarkFacts.drawn(content)
         }
         @Environment(\.chartAxes) private var axes
-        @Environment(\.chartDrawsIntoImage) private var drawsIntoImage
-        /// False where WidgetKit draws the card: the engine's chart drawn as into an image (EngineStill).
+        /// False where WidgetKit draws the card: the engine's chart drawn as SwiftUI's paths and words (EngineStill).
         @Environment(\.chartHostsUIKitViews) private var hostsUIKitViews
-        /// Drawn as an image, in one pass: measured as it's laid out, nothing written as it's drawn (EngineChartStill);
+        /// Drawn in one pass: measured as it's laid out, nothing written as it's drawn (EngineChartStill);
         /// always off iOS, where the engine's views aren't.
         private var still: Bool {
             #if canImport(UIKit) && !os(watchOS)
-                drawsIntoImage || !hostsUIKitViews
+                !hostsUIKitViews
             #else
                 true
             #endif
@@ -44,8 +43,8 @@
         @Environment(\.dynamicTypeSize) private var typeSize
 
         public var body: some View {
-            // The engine draws every chart (docs/chart-engine.md §7): into an image too, and where WidgetKit draws, its
-            // views drawn there as they open (EngineStill).
+            // The engine draws every chart (docs/chart-engine.md §7): where WidgetKit draws too, its views drawn there
+            // as they open (EngineStill).
             if EnginePie.holds(marks) {
                 ComfortableChart(rows: 0) { EnginePie(marks: marks, axes: engineAxes(axes)) }
                     .modifier(EngineLayers(layers: axes.overlays, place: place, dates: false))
@@ -59,7 +58,7 @@
                     EngineChartFrame(marks: marks, axes: axes, place: place) {
                         ZStack {
                             if still {
-                                // Drawn into an image, in one pass, nothing measured after it's laid out: the
+                                // Drawn in one pass, nothing measured after it's laid out: the
                                 // room it's given read as it's laid out, its names measured at once.
                                 GeometryReader { room in
                                     let names = Self.widestName(marks, typeSize: typeSize)
@@ -223,7 +222,7 @@
         package var size: CGSize
         /// The room each category takes across.
         package var column = ChartView.band
-        /// Drawn into an image: it doesn't scroll, and shows only what it
+        /// Drawn by WidgetKit: it doesn't scroll, and shows only what it
         /// would at its start (`atStart`).
         package var isStill = false
 
@@ -312,7 +311,7 @@
         @ViewBuilder fileprivate func drawnByEngine(_ axes: ChartAxes) -> some View {
             let chart = EngineChart(marks: marks, axes: engineAxes(axes), place: place)
             if still {
-                // Drawn as an image, what's behind it and over it drawn with it (EngineChartStill).
+                // Drawn still, what's behind it and over it drawn with it (EngineChartStill).
                 chart
             } else {
                 framed(chart, axes)

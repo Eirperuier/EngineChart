@@ -10,7 +10,7 @@
         import QuartzCore
     #endif
 
-    /// What the engine draws, as SwiftUI draws it, for where its views can't be (`cardDrawsIntoImage`, a widget, off iOS):
+    /// What the engine draws, as SwiftUI draws it, for where its views can't be (a widget, off iOS):
     /// shapes as paths, words as text, gradients as gradients, each where it stands, rather than a picture of them.
     /// What's handed on is a few paths and words, not an image's pixels (iOS 27: a Lock Screen's chart 1.3 MB as a
     /// picture at 3x), drawn by the system as it draws the rest of the card, in any light, at any scale. Marks it can't

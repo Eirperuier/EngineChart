@@ -9,8 +9,8 @@
     /// What the card loads into its state as it scrolls comes back here as marks and is drawn where it
     /// is; changing how much shows changes the chart as Health's does. A touch held tells
     /// `chartXSelection` the x under it.
-    /// Drawn into an image (`cardDrawsIntoImage`), or where WidgetKit draws it (`cardHostsUIKitViews`), where its view
-    /// can't be, it's drawn as it opens and the image shown (`picture`).
+    /// Where WidgetKit draws it (`cardHostsUIKitViews`), where its view can't be, it's drawn as it opens, as SwiftUI's
+    /// paths and words (EngineChartStill).
     struct EngineChart: View {
         var marks: [ChartNode]
         var axes: ChartAxes
@@ -20,12 +20,11 @@
         @Environment(\.chartRangeSelection) private var rangeSelection
         @Environment(\.chartYRangeSelection) private var yRangeSelection
         @Environment(\.fontResolutionContext) private var fonts
-        @Environment(\.chartDrawsIntoImage) private var drawsIntoImage
         @Environment(\.chartHostsUIKitViews) private var hostsUIKitViews
 
         var body: some View {
             #if canImport(UIKit) && !os(watchOS)
-                if drawsIntoImage || !hostsUIKitViews {
+                if !hostsUIKitViews {
                     EngineChartStill(chart: self)
                 } else {
                     EngineChartHost(chart: self)
@@ -2265,12 +2264,11 @@
         }
     #endif
 
-    /// The chart drawn into an image, taking the room it's given as its view would, with what the card drew behind it
+    /// The chart drawn as SwiftUI's paths and words, taking the room it's given as its view would, with what the card drew behind it
     /// and over it (its plot's style and its axes', its marks' annotations) where it says its marks stand. All in the
-    /// one pass an image is drawn in, nothing measured after it's laid out coming back (iOS 27), and nothing written
+    /// one pass WidgetKit draws in, nothing measured after it's laid out coming back (iOS 27), and nothing written
     /// where it's drawn: WidgetKit draws a widget again from the start for any state written as it's drawn, over and
-    /// over (iOS 27: a Live Activity's chart drawn five thousand times, its memory 2.5 GB at its peak). Where UIKit
-    /// views show (ImageRenderer in an app), where it stands is told the chart's place too, for its titles and layers.
+    /// over (iOS 27: a Live Activity's chart drawn five thousand times, its memory 2.5 GB at its peak).
     struct EngineChartStill: View {
         var chart: EngineChart
         @Environment(\.displayScale) private var scale

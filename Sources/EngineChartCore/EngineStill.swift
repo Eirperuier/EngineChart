@@ -6,7 +6,7 @@
         import AppKit
     #endif
 
-    // A card drawn into an image (`cardDrawsIntoImage`: ImageRenderer), by WidgetKit, or off iOS can't hold the
+    // A card drawn by WidgetKit, or off iOS, can't hold the
     // engine's UIKit views: a chart is laid out there without its view, as its view lays it out (`PlotScene`), and its
     // other pieces (a legend, a pie, shades) are worked out as figures (`EngineFigure`), all drawn as SwiftUI draws paths
     // and words (`EngineDrawing`). What the card wrote over a chart (annotations, overlays, a plot style) stays SwiftUI

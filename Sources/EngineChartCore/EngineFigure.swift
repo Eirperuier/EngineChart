@@ -79,10 +79,9 @@
     }
 
     /// A piece on screen in layers (`EngineFigureView`) where it can be; drawn as paths and words where the card's drawn
-    /// into an image (`cardDrawsIntoImage`), by WidgetKit (`cardHostsUIKitViews`), or off iOS, as big as it would be.
+    /// by WidgetKit (`cardHostsUIKitViews`) or off iOS, as big as it would be.
     struct EngineFigureShown<Host: EngineFigureHost>: View {
         var host: Host
-        @Environment(\.chartDrawsIntoImage) private var drawsIntoImage
         @Environment(\.chartHostsUIKitViews) private var hostsUIKitViews
         @Environment(\.displayScale) private var scale
         @Environment(\.colorScheme) private var scheme
@@ -90,7 +89,7 @@
 
         var body: some View {
             #if canImport(UIKit) && !os(watchOS)
-                if drawsIntoImage || !hostsUIKitViews { drawn } else { EngineFigureRepresented(host: host) }
+                if !hostsUIKitViews { drawn } else { EngineFigureRepresented(host: host) }
             #else
                 drawn
             #endif

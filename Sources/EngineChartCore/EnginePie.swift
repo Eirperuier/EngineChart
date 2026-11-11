@@ -8,7 +8,6 @@
     struct EnginePie: View {
         var marks: [ChartNode]
         var axes: ChartAxes
-        @Environment(\.chartDrawsIntoImage) private var drawsIntoImage
         @Environment(\.chartHostsUIKitViews) private var hostsUIKitViews
         /// The pie's canvas's size, for where its middle is.
         @State private var canvas = CGSize.zero
@@ -84,11 +83,11 @@
                             selecting(total: sectors.map(\.value).reduce(0, +)),
                             isEnabled: axes.angleSelection != nil
                         )
-                        // Not as an image, held by no finger, where state written as it's drawn draws a widget over again.
+                        // Held by no finger where state written as it's drawn draws a widget over again.
                         .onGeometryChange(for: CGSize.self) {
                             $0.size
                         } action: {
-                            if !drawsIntoImage, hostsUIKitViews { canvas = $0 }
+                            if hostsUIKitViews { canvas = $0 }
                         }
                     if !legend.isEmpty { EngineLegend(entries: legend).fixedSize(horizontal: false, vertical: true) }
                     if axes.legend != .hidden, let shades, shades.steps.isEmpty {
