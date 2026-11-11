@@ -36,6 +36,32 @@
         var opacity: CGFloat = 1
         /// `.shadow(_:)` on the style: dropped outside its marks or cast inside them.
         var shadow: Shadow?
+        /// A material (`.regularMaterial`…): on screen the system's own blur of what's under the marks, as SwiftUI draws
+        /// it (`MarksLayer`); `kind` its color over nothing where that can't be.
+        var material: Material?
+        /// Drawn in the dark: a material's blur is.
+        var dark = false
+
+        enum Material {
+            case ultraThin, thin, regular, thick, ultraThick, bar
+
+            init?(_ name: String) {
+                switch name {
+                case "ultraThinMaterial": self = .ultraThin
+                case "thinMaterial": self = .thin
+                case "regularMaterial": self = .regular
+                case "thickMaterial": self = .thick
+                case "ultraThickMaterial": self = .ultraThick
+                case "bar": self = .bar
+                default: return nil
+                }
+            }
+        }
+
+        /// What of it is painted: all of it, or around a material's blur, its shadow dropped under it or cast in over it.
+        enum Part {
+            case whole, dropShadow, innerShadow
+        }
 
         struct Shadow {
             var color: CGColor
@@ -99,6 +125,10 @@
             default:
                 if let color = Self.named(symbol, in: traits) {
                     self.init(kind: .color(color))
+                    if symbol.arguments["self"] == nil { material = Material(symbol.name) }
+                    #if canImport(UIKit)
+                        dark = traits.collection.userInterfaceStyle == .dark
+                    #endif
                 } else if let color = ChartValues.color(style) {
                     self.init(kind: .color(traits.resolve(ChartColor(color))))
                 } else {
@@ -109,16 +139,35 @@
 
         // MARK: Painting
 
-        /// Painted over `frame`, showing through `shape`, its shadow with it; the context's own opacity left as it is.
-        func paint(in context: CGContext, over frame: CGRect, through shape: CGPath) {
+        /// Painted over `frame`, showing through `shape`, its shadow with it, or only `part` of it; the context's own
+        /// opacity left as it is.
+        func paint(in context: CGContext, over frame: CGRect, through shape: CGPath, only part: Part = .whole) {
             context.saveGState()
             defer { context.restoreGState() }
             guard let shadow else {
-                fill(in: context, over: frame, through: shape)
+                if part == .whole { fill(in: context, over: frame, through: shape) }
                 return
             }
+            if part == .dropShadow, !shadow.inner {
+                // The marks just off to the side, past where they and their shadow reach, their shadow cast back where
+                // they are: the shadow alone (much farther and Core Graphics drops them, shadow and all).
+                let away = shape.boundingBoxOfPath.maxX + 4 * shadow.radius + abs(shadow.x) + MarksLayer.reach + 1
+                context.setShadow(offset: CGSize(width: shadow.x + away, height: shadow.y), blur: 2 * shadow.radius, color: shadow.color)
+                context.translateBy(x: -away, y: 0)
+                context.addPath(shape)
+                context.setFillColor(CGColor(gray: 0, alpha: 1))
+                context.fillPath()
+                // None under the marks: the blur over them shows what's under them, as SwiftUI's does, not their shadow.
+                context.translateBy(x: away, y: 0)
+                context.setShadow(offset: .zero, blur: 0, color: nil)
+                context.setBlendMode(.clear)
+                context.addPath(shape)
+                context.fillPath()
+                return
+            }
+            guard part == .whole || (part == .innerShadow && shadow.inner) else { return }
             if shadow.inner {
-                fill(in: context, over: frame, through: shape)
+                if part == .whole { fill(in: context, over: frame, through: shape) }
                 // What's outside the marks, cast in: only its shadow shows, inside them.
                 context.addPath(shape)
                 context.clip()
@@ -201,7 +250,7 @@
 
         /// SwiftUI's styles that are a color where they're drawn, as UIKit has them (iOS 27, measured: `.separator`
         /// and `.placeholder` UIKit's, `.quinary` half the quaternary label); a material, which blurs what's under it,
-        /// as its color over nothing, as see-through as it is (measured on white and black).
+        /// as its color over nothing, as see-through as it is (measured on white and black), where its blur can't be.
         static func named(_ symbol: ChartSymbol, in traits: ChartTraits) -> CGColor? {
             guard symbol.arguments["self"] == nil else { return nil }
             let materials = ["ultraThinMaterial": 0.38, "thinMaterial": 0.5, "regularMaterial": 0.63, "thickMaterial": 0.77, "ultraThickMaterial": 0.89]
@@ -484,4 +533,20 @@
             return (2 * t3 - 3 * t2 + 1, -2 * t3 + 3 * t2, t3 - 2 * t2 + t, t3 - t2)
         }
     }
+
+    #if canImport(UIKit)
+        extension ChartPaint.Material {
+            /// The system's blur SwiftUI draws it with (iOS 27, measured in a window over the same stripes, light and dark:
+            /// each within 5 of 255 pixel by pixel; ultraThick is thick's there, the bar's the chrome).
+            var blur: UIBlurEffect.Style {
+                switch self {
+                case .ultraThin: .systemUltraThinMaterial
+                case .thin: .systemThinMaterial
+                case .regular: .systemMaterial
+                case .thick, .ultraThick: .systemThickMaterial
+                case .bar: .systemChromeMaterial
+                }
+            }
+        }
+    #endif
 #endif

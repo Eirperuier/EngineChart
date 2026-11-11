@@ -1,10 +1,14 @@
 #if !os(watchOS)
     import CoreGraphics
     import QuartzCore
+    #if canImport(UIKit)
+        import UIKit
+    #endif
 
     /// A layer's marks each filled on its own, so see-through ones build up where they overlap (a shape
     /// layer fills them as one); or, `blurred`, only their shadow, its outline the marks' (a line's
-    /// stroked as wide as it's drawn). Drawn on a canvas reaching past the plot, as marks do.
+    /// stroked as wide as it's drawn). Drawn on a canvas reaching past the plot, as marks do. A material's blur is
+    /// the system's own, over the canvas, a view's for each mark (`backdrop`).
     final class MarksLayer: CAShapeLayer {
         var fill: CGColor? {
             didSet { if fill != nil, canvas.superlayer == nil { addSublayer(canvas) } }
@@ -18,7 +22,18 @@
         /// parts overlap.
         var whole = false
         var blurred: Double?
+        /// Whether a material blurs what's under the marks, as SwiftUI's does: not where they're drawn into a picture
+        /// (blended, `Group`) or are a mask, which see nothing under them; there its color over nothing.
+        var backdrops = true
         private let canvas = Canvas()
+        #if canImport(UIKit)
+            /// A material's blur: the system's, of whatever is under each mark, a view for each over its frame (a line's
+            /// run, the plot where it's aligned), as SwiftUI blurs each within its own; views not in the views, their
+            /// layers in this one, so they move, scale and go with the marks.
+            private var backdrop: [UIVisualEffectView] = []
+            /// A material's inner shadow, over its blur.
+            private var over: Canvas?
+        #endif
         /// How far past the plot marks reach: the biggest symbol's half and then some.
         static let reach = 48.0
 
@@ -51,13 +66,103 @@
                 CATransaction.setDisableActions(true)
                 canvas.frame = bounds.insetBy(dx: -Self.reach, dy: -Self.reach)
                 canvas.contentsScale = contentsScale
+                showBackdrop()
                 CATransaction.commit()
                 canvas.setNeedsDisplay()
             }
         }
 
+        /// A material's blur where the marks are now; none without one.
+        private func showBackdrop() {
+            #if canImport(UIKit)
+                guard backdrops, let texture, let paint = texture.paint, let material = paint.material,
+                    texture.opacity * paint.opacity >= 1, let path
+                else {
+                    for view in backdrop { view.layer.removeFromSuperlayer() }
+                    over?.removeFromSuperlayer()
+                    (backdrop, over) = ([], nil)
+                    return
+                }
+                // Each mark in its frame, as the canvas lays a style (`Canvas.draw`).
+                let marks: [(frame: CGRect, shape: CGPath)] =
+                    if stroked {
+                        [(path.boundingBoxOfPath, outline(of: path))]
+                    } else if whole {
+                        [(path.boundingBoxOfPath, path)]
+                    } else {
+                        EngineDrawing.marks(path).map { ($0.boundingBoxOfPath, $0) }
+                    }
+                let plot = CGRect(origin: .zero, size: bounds.size)
+                // Laid out on the main thread, as the layers are: UIKit's views say so, layers don't.
+                nonisolated(unsafe) let (owner, laid) = (self, marks)
+                let (dark, aligned) = (paint.dark, texture.alignsWithPlot)
+                MainActor.assumeIsolated {
+                    while owner.backdrop.count > laid.count { owner.backdrop.removeLast().layer.removeFromSuperlayer() }
+                    for (index, mark) in laid.enumerated() {
+                        let view: UIVisualEffectView
+                        if index < owner.backdrop.count {
+                            view = owner.backdrop[index]
+                        } else {
+                            // A layer's style doesn't change: a new one is a new layer.
+                            view = UIVisualEffectView(effect: UIBlurEffect(style: material.blur))
+                            owner.insertSublayer(view.layer, above: owner.backdrop.last?.layer ?? owner.canvas)
+                            owner.backdrop.append(view)
+                        }
+                        // Not in the views, it has no traits but its own.
+                        view.overrideUserInterfaceStyle = dark ? .dark : .light
+                        let frame = aligned ? plot : mark.frame
+                        view.frame = frame
+                        // Shown through the mark's shape, where it isn't its frame.
+                        var rect = CGRect.zero
+                        if mark.shape.isRect(&rect), rect.standardized == frame {
+                            view.mask = nil
+                        } else {
+                            var moved = CGAffineTransform(translationX: -frame.minX, y: -frame.minY)
+                            let mask = view.mask as? ShapeView ?? ShapeView()
+                            mask.frame = view.bounds
+                            (mask.layer as? CAShapeLayer)?.path = mark.shape.copy(using: &moved)
+                            view.mask = mask
+                        }
+                    }
+                }
+                if paint.shadow?.inner == true {
+                    let over = over ?? Canvas()
+                    if self.over == nil {
+                        over.owner = self
+                        over.part = .innerShadow
+                        insertSublayer(over, above: backdrop.last?.layer)
+                        self.over = over
+                    }
+                    over.frame = canvas.frame
+                    over.contentsScale = contentsScale
+                    over.setNeedsDisplay()
+                } else {
+                    over?.removeFromSuperlayer()
+                    over = nil
+                }
+            #endif
+        }
+
+        /// Whether the marks' material is the system's blur, the canvas under it drawing only its shadow.
+        var showsBackdrop: Bool {
+            #if canImport(UIKit)
+                !backdrop.isEmpty
+            #else
+                false
+            #endif
+        }
+
+        #if canImport(UIKit)
+            /// A view whose layer is a shape: a material's mask.
+            private final class ShapeView: UIView {
+                override class var layerClass: AnyClass { CAShapeLayer.self }
+            }
+        #endif
+
         final class Canvas: CALayer {
             weak var owner: MarksLayer?
+            /// What of a material's it draws around the blur: under it, the shadow dropped; over it, the shadow cast in.
+            var part = ChartPaint.Part.dropShadow
 
             override func draw(in context: CGContext) {
                 guard let owner, let path = owner.path else { return }
@@ -118,7 +223,7 @@
                 through shape: CGPath
             ) {
                 let frame = texture.alignsWithPlot ? CGRect(origin: .zero, size: owner?.bounds.size ?? .zero) : frame
-                texture.paint?.paint(in: context, over: frame, through: shape)
+                texture.paint?.paint(in: context, over: frame, through: shape, only: owner?.showsBackdrop == true ? part : .whole)
             }
         }
 

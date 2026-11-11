@@ -641,10 +641,12 @@
         }
 
         #if !os(watchOS)
-            /// A layer's marks in a tile as a layer, styled as they're drawn, over the plot.
-            func marksLayer(_ number: Int, tile index: Int) -> CAShapeLayer {
+            /// A layer's marks in a tile as a layer, styled as they're drawn, over the plot; a material the system's blur of
+            /// what's under it where `backdrops` (`MarksLayer.backdrops`).
+            func marksLayer(_ number: Int, tile index: Int, backdrops: Bool = true) -> CAShapeLayer {
                 let style = style(of: number)
                 let marks = style.drawsItself ? MarksLayer() : CAShapeLayer()
+                (marks as? MarksLayer)?.backdrops = backdrops
                 marks.contentsScale = traits.scale
                 marks.frame = CGRect(x: 0, y: plotTop, width: plotSize.width, height: plotSize.height)
                 // Scrolling along y, what's past the plot's top and bottom is cut off.
@@ -659,7 +661,7 @@
             func markLayers(tile index: Int, in tile: CALayer) -> [CAShapeLayer] {
                 if blends {
                     // Blended with what's under them: all drawn as one picture (`MarksLayer.Group`), a mask's marks not.
-                    let marks = layers.indices.map { marksLayer($0, tile: index) }
+                    let marks = layers.indices.map { marksLayer($0, tile: index, backdrops: false) }
                     let group = MarksLayer.Group()
                     group.contentsScale = traits.scale
                     // Reaching past the plot as marks do, and over the room its x range leaves at its ends, where
@@ -680,7 +682,7 @@
                 var groups: [Int: CALayer] = [:]
                 var masks: [Int: CALayer] = [:]
                 let marks = layers.indices.map { number in
-                    let marks = marksLayer(number, tile: index)
+                    let marks = marksLayer(number, tile: index, backdrops: layers[number].maskOf == nil)
                     let drawn = layers[number]
                     if let parent = drawn.maskOf {
                         let mask = masks[parent] ?? CALayer()
