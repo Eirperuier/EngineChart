@@ -745,7 +745,9 @@
                 (style.lineWidth, style.cap, style.dash) = (stroke.width, stroke.cap, stroke.dash)
             }
             if style.drawsItself {
-                if let fill = drawn.fill, !drawn.look.hollow {
+                if var fill = drawn.fill, !drawn.look.hollow {
+                    // A linear gradient's colors as they are here.
+                    if let written = fill.style, let worked = EngineChart.blended(written, in: traits) { fill.linear = worked }
                     (style.texture, style.stroked) = (fill, !drawn.mark.filled)
                     (style.fill, style.stroke) = (nil, nil)
                 } else if translucent {

@@ -1226,13 +1226,14 @@
             }
         }
 
-        /// The chart drawn `size` big as it opens, in the traits SwiftUI draws with there, for a card drawn into an
-        /// image or by WidgetKit: its layers as paths and words (`EngineDrawing`); a scrolling one what it shows where it
-        /// opens (`chartScrollPosition`), as on screen; where its marks stand told `place`, not its own.
-        func picture(size: CGSize, traits: StillTraits, place: EnginePlace) -> EngineDrawing? {
+        /// The chart drawn `size` big as it opens, in the traits SwiftUI draws with there, where WidgetKit draws it (a
+        /// widget, a Live Activity) or off iOS: its layers as SwiftUI's paths, words and styles (`EngineDrawing`); a
+        /// scrolling one what it shows where it opens (`chartScrollPosition`), as on screen; where its marks stand told
+        /// `place`, not its own.
+        func drawing(size: CGSize, traits: StillTraits, place: EnginePlace) -> EngineDrawing? {
             guard size.width > 0, size.height > 0 else { return nil }
             // The same chart drawn again at once, as a widget is ten times over for each update: as it was drawn.
-            let key = Picture.Key(
+            let key = KeptDrawing.Key(
                 marks: marks,
                 axes: String(describing: axes),
                 position: positionBinding()?.wrappedValue,
@@ -1240,7 +1241,7 @@
                 height: size.height,
                 traits: traits
             )
-            if let kept = Self.pictures.first(where: { $0.key == key }) {
+            if let kept = Self.drawings.first(where: { $0.key == key }) {
                 (place.geometry, place.plot) = (kept.geometry, kept.plot)
                 return kept.drawing
             }
@@ -1255,14 +1256,15 @@
                 let plot = CGRect(origin: CGPoint(x: geometry.left, y: geometry.top), size: geometry.plot)
                 if place.plot != plot { place.plot = plot }
             }
-            let drawing = EngineDrawing(scene, scale: traits.scale)
-            Self.pictures.insert(Picture(key: key, drawing: drawing, geometry: place.geometry, plot: place.plot), at: 0)
-            Self.pictures = Array(Self.pictures.prefix(2))
+            let drawing = EngineDrawing(scene)
+            Self.drawings.insert(KeptDrawing(key: key, drawing: drawing, geometry: place.geometry, plot: place.plot), at: 0)
+            Self.drawings = Array(Self.drawings.prefix(2))
             return drawing
         }
 
-        /// A chart drawn, kept for its drawing again (`picture`): what it was drawn from, and where its marks stood.
-        struct Picture {
+        /// A chart drawn, kept for its drawing again (`drawing(size:traits:place:)`): what it was drawn from, and where
+        /// its marks stood.
+        struct KeptDrawing {
             struct Key: Equatable {
                 var marks: [ChartNode]
                 var axes: String
@@ -1277,7 +1279,7 @@
         }
 
         /// The last two charts drawn (a Live Activity's Lock Screen's and its island's).
-        private static var pictures: [Picture] = []
+        private static var drawings: [KeptDrawing] = []
 
         /// What the card's marks draw, how far x reaches and how much of it shows at once, where the card asks it to
         /// show from and where it opens.
@@ -1634,6 +1636,7 @@
                             image: paint.image,
                             opacity: layer.opacity ?? 1,
                             alignsWithPlot: layer.alignsWithPlot,
+                            style: layer.style,
                             linear: paint.linear
                         )
                     }
@@ -1666,12 +1669,13 @@
         /// Each style made once while the app runs: kept for every chart that uses it.
         @MainActor static var painted: [ChartValue: Paint] = [:]
 
-        /// The styles not made yet: linear gradients worked out, the rest drawn by SwiftUI all at once (each
-        /// drawing takes several milliseconds however small, iOS 27, measured).
+        /// The styles not made yet: linear gradients left to be worked out where the chart's drawn, in its traits (their
+        /// colors may be the card's own, light or dark, `PlotScene.style(of:)`), the rest drawn by SwiftUI all at once
+        /// (each drawing takes several milliseconds however small, iOS 27, measured).
         static func paint(_ styles: [ChartValue]) {
             var drawing: [ChartValue] = []
             for style in styles where painted[style] == nil && !drawing.contains(style) {
-                if let mixed = blended(style) { painted[style] = Paint(linear: mixed) } else { drawing.append(style) }
+                if Self.worksOut(style) { painted[style] = Paint() } else { drawing.append(style) }
             }
             guard !drawing.isEmpty else { return }
             let took = Lab.started()
@@ -1683,7 +1687,7 @@
         }
 
         /// A linear gradient's ends, shares of the frame, where it has them.
-        static func ends(_ symbol: ChartSymbol) -> (start: UnitPoint, end: UnitPoint)? {
+        nonisolated static func ends(_ symbol: ChartSymbol) -> (start: UnitPoint, end: UnitPoint)? {
             switch (symbol.type, symbol.name) {
             case (_, "gradient"): (.top, .bottom)
             case ("LinearGradient", _), (_, "linearGradient"):
@@ -1692,17 +1696,25 @@
             }
         }
 
+        /// Whether `blended(_:in:)` works a style out: a linear gradient of colors the card wrote, `Color.gradient`.
+        nonisolated static func worksOut(_ style: ChartValue) -> Bool {
+            guard case .symbol(let symbol) = style, ends(symbol) != nil else { return false }
+            if symbol.name == "gradient" { return ChartValues.color(symbol.arguments["self"]) != nil }
+            guard symbol.arguments["colors"] != nil || symbol.arguments["stops"] != nil else { return false }
+            return !(ChartValues.gradient(symbol.arguments)?.stops.isEmpty ?? true)
+        }
+
         /// `LinearGradient(colors:…)` (`stops:`) with its colors blended as SwiftUI blends them (iOS 27, measured:
         /// in Oklab, the middle of red and blue within 2 of Swift Charts'), and `Color.gradient`, worked out
-        /// rather than drawn.
-        static func blended(_ style: ChartValue) -> ChartSeries.Fill.Linear? {
+        /// rather than drawn, its colors as they are in `traits` (a level of the card's tint is light or dark).
+        nonisolated static func blended(_ style: ChartValue, in traits: ChartTraits) -> ChartSeries.Fill.Linear? {
             guard case .symbol(let symbol) = style, let (start, end) = ends(symbol) else { return nil }
             if symbol.name == "gradient" {
                 // `Color.gradient`: from a lighter color at the top to the color 0.7 of the way down, the color
                 // from there, blended in sRGB (iOS 27, measured on eight colors: the top is 0.885 of each sRGB
                 // component and 0.197 more, within 5.5 of 255; white alone darkens on to 0.9 at the bottom).
                 guard let color = ChartValues.color(symbol.arguments["self"]) else { return nil }
-                let (red, green, blue, alpha) = Self.components(color)
+                let (red, green, blue, alpha) = Self.components(color, in: traits)
                 let light = { (value: CGFloat) in 0.885 * value + 0.197 }
                 guard
                     let gradient = CGGradient(
@@ -1723,7 +1735,7 @@
                 let stops = ChartValues.gradient(symbol.arguments)?.stops, !stops.isEmpty
             else { return nil }
             let known = stops.map { stop in
-                let (red, green, blue, alpha) = Self.components(stop.color)
+                let (red, green, blue, alpha) = Self.components(stop.color, in: traits)
                 // sRGB's curve undone, extended past 0 and 1.
                 let linear = { (value: CGFloat) -> Double in
                     let value = Double(value)
@@ -1867,14 +1879,15 @@
         }
 
         /// A color's sRGB components, extended past 0 and 1.
-        static func components(_ color: Color) -> (red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) {
-            var (red, green, blue, alpha): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 1)
-            #if canImport(UIKit)
-                UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
-            #else
-                NSColor(color).usingColorSpace(.extendedSRGB)?.getRed(&red, green: &green, blue: &blue, alpha: &alpha)
-            #endif
-            return (red, green, blue, alpha)
+        /// A color's extended sRGB components as it is in `traits`: a color of the card's own (a level of its tint,
+        /// light or dark) resolved there first; read as it came, one resolving for its traits read black.
+        nonisolated static func components(_ color: Color, in traits: ChartTraits) -> (red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) {
+            let resolved = traits.resolve(ChartColor(color))
+            guard let space = CGColorSpace(name: CGColorSpace.extendedSRGB),
+                let srgb = resolved.converted(to: space, intent: .defaultIntent, options: nil),
+                let parts = srgb.components, parts.count >= 4
+            else { return (0, 0, 0, 1) }
+            return (parts[0], parts[1], parts[2], parts[3])
         }
 
         /// The series `foregroundStyle(by:)` names, in the order the marks first name them, each in its
@@ -2280,7 +2293,7 @@
             GeometryReader { geometry in
                 let traits = StillTraits(scale: scale, scheme: scheme, typeSize: typeSize)
                 let place = EnginePlace()
-                if let drawing = chart.picture(size: geometry.size, traits: traits, place: place) {
+                if let drawing = chart.drawing(size: geometry.size, traits: traits, place: place) {
                     let _ = told(place, frame: geometry.frame(in: .named(EngineLayers.space)))
                     ZStack(alignment: .topLeading) {
                         if let style = chart.axes.plotStyle { EnginePlotStyle(node: style, place: place) }

@@ -33,6 +33,8 @@
             var image: CGImage?
             var opacity: Double
             var alignsWithPlot: Bool
+            /// The style as written, for SwiftUI to paint itself where the view's layers aren't (`EngineDrawing`).
+            var style: ChartValue?
             /// A linear gradient's colors and its ends, shares of the frame: drawn on past its ends in
             /// their colors, as SwiftUI draws it, over a line's stroke too.
             var linear: Linear?
