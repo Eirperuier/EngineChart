@@ -1555,7 +1555,6 @@
                     }
                 }
             )
-            Self.paint(drawn.layers.compactMap(\.style))
             return drawn.layers.enumerated().flatMap { index, layer -> [ChartSeries] in
                 var color =
                     layer.color ?? (layer.styled ? axes.color(of: layer.name, seen: named) : nil)
@@ -1563,7 +1562,6 @@
                 if let opacity = layer.opacity { color = color.opacity(opacity) }
                 let made = shown.colors[color] ?? ChartColor(color)
                 shown.colors[color] = made
-                let paint = layer.style.flatMap { Self.painted[$0] }
                 // A rule at a period stands in its middle; a centered bar's slot has its value in the middle.
                 // Marks one by one at a unit stand in its band's middle, a line's and an area's points too.
                 let middle = layer.inUnitBands && [.line, .area, .point, .curve].contains(layer.kind)
@@ -1631,15 +1629,7 @@
                     blur: layer.blur,
                     source: layer.id,
                     maskOf: layer.maskOf,
-                    fill: paint.map { paint in
-                        .init(
-                            image: paint.image,
-                            opacity: layer.opacity ?? 1,
-                            alignsWithPlot: layer.alignsWithPlot,
-                            style: layer.style,
-                            linear: paint.linear
-                        )
-                    }
+                    fill: layer.style.map { .init(opacity: layer.opacity ?? 1, alignsWithPlot: layer.alignsWithPlot, style: $0) }
                 )
                 // A line's points in its shape, hollow, over it, as Swift Charts draws them.
                 guard layer.kind == .line, layer.symbol != nil else { return [drawnLayer] }
@@ -1657,121 +1647,6 @@
                     ),
                 ]
             }
-        }
-
-        /// How a style that isn't a color is drawn: a linear gradient as its colors along it, else as SwiftUI
-        /// draws it in a square.
-        struct Paint {
-            var image: CGImage?
-            var linear: ChartSeries.Fill.Linear?
-        }
-
-        /// Each style made once while the app runs: kept for every chart that uses it.
-        @MainActor static var painted: [ChartValue: Paint] = [:]
-
-        /// The styles not made yet: linear gradients left to be worked out where the chart's drawn, in its traits (their
-        /// colors may be the card's own, light or dark, `PlotScene.style(of:)`), the rest drawn by SwiftUI all at once
-        /// (each drawing takes several milliseconds however small, iOS 27, measured).
-        static func paint(_ styles: [ChartValue]) {
-            var drawing: [ChartValue] = []
-            for style in styles where painted[style] == nil && !drawing.contains(style) {
-                if Self.worksOut(style) { painted[style] = Paint() } else { drawing.append(style) }
-            }
-            guard !drawing.isEmpty else { return }
-            let took = Lab.started()
-            defer { Lab.note("paint", since: took) }
-            let images = textures(drawing)
-            for (style, image) in zip(drawing, images) {
-                painted[style] = Paint(image: image, linear: image.flatMap { linear(style, texture: $0) })
-            }
-        }
-
-        /// A linear gradient's ends, shares of the frame, where it has them.
-        nonisolated static func ends(_ symbol: ChartSymbol) -> (start: UnitPoint, end: UnitPoint)? {
-            switch (symbol.type, symbol.name) {
-            case (_, "gradient"): (.top, .bottom)
-            case ("LinearGradient", _), (_, "linearGradient"):
-                (ChartValues.unitPoint(symbol.arguments["startPoint"]) ?? .top, ChartValues.unitPoint(symbol.arguments["endPoint"]) ?? .bottom)
-            default: nil
-            }
-        }
-
-        /// Whether `blended(_:in:)` works a style out: a linear gradient of colors the card wrote, `Color.gradient`.
-        nonisolated static func worksOut(_ style: ChartValue) -> Bool {
-            guard case .symbol(let symbol) = style, ends(symbol) != nil else { return false }
-            if symbol.name == "gradient" { return ChartValues.color(symbol.arguments["self"]) != nil }
-            guard symbol.arguments["colors"] != nil || symbol.arguments["stops"] != nil else { return false }
-            return !(ChartValues.gradient(symbol.arguments)?.stops.isEmpty ?? true)
-        }
-
-        /// `LinearGradient(colors:…)` (`stops:`) with its colors blended as SwiftUI blends them (iOS 27, measured:
-        /// in Oklab, the middle of red and blue within 2 of Swift Charts'), and `Color.gradient`, worked out
-        /// rather than drawn, its colors as they are in `traits` (a level of the card's tint is light or dark).
-        nonisolated static func blended(_ style: ChartValue, in traits: ChartTraits) -> ChartSeries.Fill.Linear? {
-            guard case .symbol(let symbol) = style, let (start, end) = ends(symbol) else { return nil }
-            if symbol.name == "gradient" {
-                // `Color.gradient`: from a lighter color at the top to the color 0.7 of the way down, the color
-                // from there, blended in sRGB (iOS 27, measured on eight colors: the top is 0.885 of each sRGB
-                // component and 0.197 more, within 5.5 of 255; white alone darkens on to 0.9 at the bottom).
-                guard let color = ChartValues.color(symbol.arguments["self"]) else { return nil }
-                let (red, green, blue, alpha) = Self.components(color, in: traits)
-                let light = { (value: CGFloat) in 0.885 * value + 0.197 }
-                guard
-                    let gradient = CGGradient(
-                        colorSpace: CGColorSpace(name: CGColorSpace.extendedSRGB)!,
-                        colorComponents: [light(red), light(green), light(blue), alpha, red, green, blue, alpha],
-                        locations: [0, 0.7],
-                        count: 2
-                    )
-                else { return nil }
-                return .init(
-                    gradient: gradient,
-                    start: CGPoint(x: start.x, y: start.y),
-                    end: CGPoint(x: end.x, y: end.y)
-                )
-            }
-            guard
-                symbol.arguments["colors"] != nil || symbol.arguments["stops"] != nil,
-                let stops = ChartValues.gradient(symbol.arguments)?.stops, !stops.isEmpty
-            else { return nil }
-            let known = stops.map { stop in
-                let (red, green, blue, alpha) = Self.components(stop.color, in: traits)
-                // sRGB's curve undone, extended past 0 and 1.
-                let linear = { (value: CGFloat) -> Double in
-                    let value = Double(value)
-                    let size = abs(value)
-                    return (size <= 0.04045 ? size / 12.92 : pow((size + 0.055) / 1.055, 2.4)) * (value < 0 ? -1 : 1)
-                }
-                return (
-                    location: Double(stop.location), lab: Oklab(linear: (linear(red), linear(green), linear(blue))),
-                    alpha: Double(alpha)
-                )
-            }
-            let count = 64
-            var components: [CGFloat] = []
-            var locations: [CGFloat] = []
-            for step in 0..<count {
-                let at = Double(step) / Double(count - 1)
-                let after = known.firstIndex { $0.location >= at } ?? known.count - 1
-                let before = max(after - 1, 0)
-                let (a, b) = (known[before], known[after])
-                let share =
-                    b.location > a.location
-                    ? min(max((at - a.location) / (b.location - a.location), 0), 1) : (at >= b.location ? 1 : 0)
-                let lab = a.lab.mixed(with: b.lab, share)
-                let (red, green, blue) = lab.linear
-                components += [red, green, blue, a.alpha + (b.alpha - a.alpha) * share].map { CGFloat($0) }
-                locations.append(at)
-            }
-            guard
-                let gradient = CGGradient(
-                    colorSpace: CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!,
-                    colorComponents: components,
-                    locations: locations,
-                    count: count
-                )
-            else { return nil }
-            return .init(gradient: gradient, start: CGPoint(x: start.x, y: start.y), end: CGPoint(x: end.x, y: end.y))
         }
 
         /// A color in Oklab (Björn Ottosson's), from and to linear sRGB.
@@ -1809,59 +1684,6 @@
             }
         }
 
-        /// A style that isn't a color, a gradient, as SwiftUI draws it filling a square: laid over each mark's
-        /// frame it is the style there, a linear gradient's points being shares of the frame, and its colors
-        /// blend as SwiftUI blends them (iOS 27, measured: perceptually, not in sRGB).
-        static func textures(_ styles: [ChartValue]) -> [CGImage?] {
-            let fills = styles.map { ChartValues.shapeStyle($0) ?? AnyShapeStyle(.clear) }
-            let side = textureSide
-            let renderer = ImageRenderer(
-                content: VStack(spacing: 0) {
-                    ForEach(fills.indices, id: \.self) { index in Rectangle().fill(fills[index]).frame(width: side, height: side) }
-                }
-            )
-            renderer.scale = 1
-            guard let sheet = renderer.cgImage else { return styles.map { _ in nil } }
-            return styles.indices.map { index in sheet.cropping(to: CGRect(x: 0, y: Double(index) * side, width: side, height: side)) }
-        }
-
-        static let textureSide = 64.0
-
-        /// A linear gradient's ends (`.gradient` runs top to bottom) and its colors as SwiftUI drew them
-        /// along it, taken from `texture`.
-        static func linear(_ style: ChartValue, texture: CGImage) -> ChartSeries.Fill.Linear? {
-            guard case .symbol(let symbol) = style, let (start, end) = ends(symbol) else { return nil }
-            let side = texture.width
-            guard side > 1, start != end,
-                let context = CGContext(
-                    data: nil, width: side, height: texture.height, bitsPerComponent: 8, bytesPerRow: side * 4,
-                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-                )
-            else { return nil }
-            context.draw(texture, in: CGRect(x: 0, y: 0, width: side, height: texture.height))
-            guard let data = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
-            // Pixel centers along the line from end to end, rows counted from the top.
-            let count = 64
-            var components: [CGFloat] = []
-            var locations: [CGFloat] = []
-            for step in 0..<count {
-                let share = Double(step) / Double(count - 1)
-                let x = (start.x + (end.x - start.x) * share) * Double(side - 1)
-                let y = (start.y + (end.y - start.y) * share) * Double(texture.height - 1)
-                let pixel = (Int(y.rounded()) * side + Int(x.rounded())) * 4
-                let alpha = CGFloat(data[pixel + 3]) / 255
-                let unpremultiplied = { (value: UInt8) in alpha > 0 ? CGFloat(value) / 255 / alpha : 0 }
-                components += [unpremultiplied(data[pixel]), unpremultiplied(data[pixel + 1]), unpremultiplied(data[pixel + 2]), alpha]
-                locations.append(share)
-            }
-            guard
-                let gradient = CGGradient(
-                    colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, colorComponents: components, locations: locations, count: count
-                )
-            else { return nil }
-            return .init(gradient: gradient, start: CGPoint(x: start.x, y: start.y), end: CGPoint(x: end.x, y: end.y))
-        }
-
         /// The layers in the order they're drawn: by `zIndex`, the higher over the lower, else as written.
         private func ordered(_ drawn: Drawn) -> Drawn {
             var drawn = drawn
@@ -1878,7 +1700,6 @@
             )
         }
 
-        /// A color's sRGB components, extended past 0 and 1.
         /// A color's extended sRGB components as it is in `traits`: a color of the card's own (a level of its tint,
         /// light or dark) resolved there first; read as it came, one resolving for its traits read black.
         nonisolated static func components(_ color: Color, in traits: ChartTraits) -> (red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) {

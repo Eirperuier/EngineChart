@@ -746,8 +746,10 @@
             }
             if style.drawsItself {
                 if var fill = drawn.fill, !drawn.look.hollow {
-                    // A linear gradient's colors as they are here.
-                    if let written = fill.style, let worked = EngineChart.blended(written, in: traits) { fill.linear = worked }
+                    #if !os(watchOS)
+                        // Its colors as they are here; one the engine doesn't know, the marks' own color.
+                        fill.paint = ChartPaint(fill.style, in: traits) ?? ChartPaint(kind: .color(color))
+                    #endif
                     (style.texture, style.stroked) = (fill, !drawn.mark.filled)
                     (style.fill, style.stroke) = (nil, nil)
                 } else if translucent {

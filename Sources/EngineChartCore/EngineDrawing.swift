@@ -313,7 +313,7 @@
                 return Item(kind: .shape(path: path, fill: fill, evenOdd: false, stroke: stroked, style: stroke))
             }
             var marks: [Item] = []
-            if let fill = style.texture, let paint = fill.style.flatMap(ChartValues.shapeStyle) {
+            if let fill = style.texture, let paint = ChartValues.shapeStyle(fill.style) {
                 let plot = CGRect(origin: CGPoint(x: place.tx, y: place.ty), size: scene.plotSize)
                 // A line is one mark, its run's frame; a joined band one shape; laid over the plot, all of them at once.
                 let runs = style.stroked || style.whole || fill.alignsWithPlot ? [path] : Self.marks(path)

@@ -63,7 +63,7 @@
                 guard let owner, let path = owner.path else { return }
                 context.translateBy(x: MarksLayer.reach, y: MarksLayer.reach)
                 if let texture = owner.texture {
-                    context.setAlpha(texture.opacity)
+                    context.setAlpha(texture.opacity * (texture.paint?.opacity ?? 1))
                     if owner.stroked {
                         // A line is one mark: its run's frame, the stroke what's filled.
                         lay(texture, in: context, over: path.boundingBoxOfPath, through: owner.outline(of: path))
@@ -118,31 +118,7 @@
                 through shape: CGPath
             ) {
                 let frame = texture.alignsWithPlot ? CGRect(origin: .zero, size: owner?.bounds.size ?? .zero) : frame
-                context.saveGState()
-                context.addPath(shape)
-                context.clip()
-                if let linear = texture.linear {
-                    let at = { (point: CGPoint) in
-                        CGPoint(x: frame.minX + point.x * frame.width, y: frame.minY + point.y * frame.height)
-                    }
-                    context.drawLinearGradient(
-                        linear.gradient,
-                        start: at(linear.start),
-                        end: at(linear.end),
-                        options: [.drawsBeforeStartLocation, .drawsAfterEndLocation]
-                    )
-                    context.restoreGState()
-                    return
-                }
-                guard let image = texture.image else {
-                    context.restoreGState()
-                    return
-                }
-                // Upright: images are drawn bottom up.
-                context.translateBy(x: 0, y: frame.minY + frame.maxY)
-                context.scaleBy(x: 1, y: -1)
-                context.draw(image, in: frame)
-                context.restoreGState()
+                texture.paint?.paint(in: context, over: frame, through: shape)
             }
         }
 

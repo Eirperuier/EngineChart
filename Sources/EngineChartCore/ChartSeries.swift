@@ -30,20 +30,15 @@
         var fill: Fill?
 
         struct Fill {
-            var image: CGImage?
             var opacity: Double
             var alignsWithPlot: Bool
-            /// The style as written, for SwiftUI to paint itself where the view's layers aren't (`EngineDrawing`).
-            var style: ChartValue?
-            /// A linear gradient's colors and its ends, shares of the frame: drawn on past its ends in
-            /// their colors, as SwiftUI draws it, over a line's stroke too.
-            var linear: Linear?
-
-            struct Linear {
-                var gradient: CGGradient
-                var start: CGPoint
-                var end: CGPoint
-            }
+            /// The style as written: worked out where it's drawn, in its traits (`ChartPaint`), or for SwiftUI to paint
+            /// itself where the view's layers aren't (`EngineDrawing`).
+            var style: ChartValue
+            #if !os(watchOS)
+                /// As Core Graphics paints it there, over a line's stroke too (`PlotScene.style(of:)`).
+                var paint: ChartPaint?
+            #endif
         }
 
         struct Shadow: Equatable {
