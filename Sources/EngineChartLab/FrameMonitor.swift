@@ -21,7 +21,13 @@
         private var lateFrames: [[Double]] = []
         private var began: CFTimeInterval = 0
 
-        public init(file: URL?) { self.file = file }
+        /// Each second's line also written to the console (`FRAMES {…}`): on a phone, where the file is the app's.
+        let console: Bool
+
+        public init(file: URL?, console: Bool = false) {
+            self.file = file
+            self.console = console
+        }
 
         public func start() {
             guard link == nil else { return }
@@ -29,6 +35,8 @@
             Lab.began = began
             watchMainThread()
             let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
+            // At the screen's fastest: on a ProMotion phone each frame has 8 ms, not 16.
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
             link.add(to: .main, forMode: .common)
             self.link = link
         }
@@ -79,6 +87,9 @@
                 "frames": Double(frames), "late": Double(late), "longest_ms": (longest * 1000).rounded(),
                 "lost_ms": (lost * 1000).rounded(), "budget_ms": (budget * 1000 * 10).rounded() / 10,
             ])
+            if console, let last = seconds.last, let line = try? JSONSerialization.data(withJSONObject: last, options: .sortedKeys) {
+                print("FRAMES", String(decoding: line, as: UTF8.self), "busy", busy.filter { $0[0] > Double(seconds.count - 1) }.map { $0[1] })
+            }
             (frames, late, longest, lost) = (0, 0, 0, 0)
             guard let file else { return }
             let note: [String: Any] = [
