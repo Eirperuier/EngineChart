@@ -17,9 +17,14 @@
         /// Where its marks stand, for the annotations over them.
         var place: EnginePlace?
         /// `chartXSelection(range:)`'s binding.
-        @Environment(\.chartRangeSelection) private var rangeSelection
-        @Environment(\.chartYRangeSelection) private var yRangeSelection
-        @Environment(\.fontResolutionContext) private var fonts
+        @Environment(\.chartRangeSelection) private var rangeHandedDown
+        @Environment(\.chartYRangeSelection) private var yRangeHandedDown
+        @Environment(\.fontResolutionContext) private var fontsHandedDown
+        /// The environment it's drawn in where no SwiftUI view holds it (`ChartHost`): read from here, not SwiftUI's.
+        var given: EnvironmentValues?
+        private var rangeSelection: ChartValue? { given.map { $0.chartRangeSelection } ?? rangeHandedDown }
+        private var yRangeSelection: ChartValue? { given.map { $0.chartYRangeSelection } ?? yRangeHandedDown }
+        private var fonts: Font.Context { given?.fontResolutionContext ?? fontsHandedDown }
         @Environment(\.chartHostsUIKitViews) private var hostsUIKitViews
 
         var body: some View {

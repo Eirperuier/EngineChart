@@ -199,6 +199,11 @@
             self.init(layers: [layer], source: source, visible: visible, opening: opening)
         }
 
+        /// Its scroll view, let go of after it (autoreleased), told it's gone: else it asks it as it goes.
+        isolated deinit {
+            scroller.delegate = nil
+        }
+
         init(layers: [Layer], source: Source? = nil, visible: Double, opening: Double? = nil) {
             self.layers = layers
             self.source = source

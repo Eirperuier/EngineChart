@@ -346,16 +346,22 @@
         /// marks plot (`widened`), as Swift Charts widens them, a model's domain narrower than its data meaning its
         /// data in the chart (cards.md); and the colors of what the card reads on, for its marks (`ChartAxes.ink`).
         fileprivate func engineAxes(_ axes: ChartAxes) -> ChartAxes {
-            var axes = axes
+            var axes = Self.engineAxes(axes, marks)
             axes.ink = ink
-            axes.xDomain = axes.xDomain.map { Self.widened($0, marks, "x", logarithmic: axes.xLog) }
-            axes.yDomain = axes.yDomain.map { Self.widened($0, marks, "y", logarithmic: axes.yLog) }
+            return axes
+        }
+
+        /// The axes the engine draws `marks` with: each domain given widened to take in what they plot.
+        package static func engineAxes(_ axes: ChartAxes, _ marks: [ChartNode]) -> ChartAxes {
+            var axes = axes
+            axes.xDomain = axes.xDomain.map { widened($0, marks, "x", logarithmic: axes.xLog) }
+            axes.yDomain = axes.yDomain.map { widened($0, marks, "y", logarithmic: axes.yLog) }
             return axes
         }
 
         /// x's widest name as its axis writes it (the second caption), measured at once: for a chart drawn into an
         /// image, where nothing's measured after it's laid out.
-        fileprivate static func widestName(_ marks: [ChartNode], typeSize: DynamicTypeSize) -> Double {
+        package static func widestName(_ marks: [ChartNode], typeSize: DynamicTypeSize) -> Double {
             #if canImport(UIKit) && !os(watchOS)
                 let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize))
                 let font = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traits)
