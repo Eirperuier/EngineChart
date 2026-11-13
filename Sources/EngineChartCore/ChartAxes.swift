@@ -32,19 +32,40 @@
             return (scaleNames(modifier.arguments["domain"]), drawn)
         }
 
-        /// A scale by the card's mapping (`chartSymbolScale { name in … }`): its closure run, for a value where the
-        /// chart asks.
-        @MainActor package static func mapped(
-            _ view: AnyView,
-            _ modifier: ChartModifier,
-            _ scale: @escaping @MainActor (AnyView, @escaping (String) -> ChartValue) -> AnyView
-        ) -> AnyView {
-            AnyView(view.modifier(ScaleMapping(mapping: modifier.functions["mapping"], scale: scale)))
+        /// A scale's mapping (`chartSymbolScale { name in … }`): its closure, run for a value where the chart asks.
+        @MainActor package static func run(_ modifier: ChartModifier) -> (String) -> ChartValue {
+            let mapping = modifier.functions["mapping"]
+            return { name in mapping?.call([.string(name)]) ?? .null }
         }
 
-        /// Each chart modifier as the engine takes it.
-        public static let chartViewModifiers: [String: Modifier] =
-            chartInteractionModifiers.merging(chartAxisModifiers) { first, _ in first }
+        /// What a chart modifier does to the chart, as the engine takes it: its axes, scales, legend and what's drawn
+        /// over and behind it, changed. Done from the outermost modifier in, as SwiftUI hands the environment down: the
+        /// one written nearest the chart says last.
+        package typealias Fold = @MainActor @Sendable (inout ChartAxes, ChartModifier) -> Void
+
+        /// Each chart modifier as the engine takes it, with no view: the same as `chartViewModifiers`.
+        package static let chartAxesFolds: [String: Fold] = chartInteractionFolds.merging(chartAxisFolds) { first, _ in first }
+
+        /// The chart's axes under `modifiers` (as written on it, nearest first) from `outer`'s, as the environment hands
+        /// them down to it.
+        @MainActor package static func axes(_ modifiers: [ChartModifier], from outer: ChartAxes = ChartAxes()) -> ChartAxes {
+            var axes = outer
+            for modifier in modifiers.reversed() { chartAxesFolds[modifier.name]?(&axes, modifier) }
+            return axes
+        }
+
+        /// Each chart modifier as the engine takes it: its fold, done to the chart's axes handed down; a range selected
+        /// handed down as itself too.
+        public static let chartViewModifiers: [String: Modifier] = chartAxesFolds.mapValues { fold in
+            { view, modifier in
+                var view = AnyView(view.transformEnvironment(\.chartAxes) { fold(&$0, modifier) })
+                if let range = modifier.arguments["range"] {
+                    if modifier.name == "chartXSelection" { view = AnyView(view.environment(\.chartRangeSelection, range)) }
+                    if modifier.name == "chartYSelection" { view = AnyView(view.environment(\.chartYRangeSelection, range)) }
+                }
+                return view
+            }
+        }
 
         /// `chartXAxisLabel("Day", position: .bottom)`'s title.
         private static func title(_ modifier: ChartModifier) -> ChartAxes.Title {
@@ -67,212 +88,159 @@
             }
         }
 
-        private static func xScale(_ view: AnyView, _ modifier: ChartModifier) -> AnyView {
+        private static func xScale(_ axes: inout ChartAxes, _ modifier: ChartModifier) {
             let type = modifier.arguments["type"]
             switch ChartDomain(modifier.arguments["domain"]) {
             // Numbers go to the chart, which widens them to its marks.
             case .numbers(let range):
-                return AnyView(
-                    view.transformEnvironment(\.chartAxes) {
-                        $0.xDomain = range
-                        $0.xType = typed(type) ? type : nil
-                        $0.xLog = ChartValues.isLog(type)
-                        $0.xWarp = ChartValues.scaleWarp(type)
-                    }
-                )
-            case .dates(let range): return AnyView(view.transformEnvironment(\.chartAxes) { $0.xDates = range })
-            case .categories: return view
+                axes.xDomain = range
+                axes.xType = typed(type) ? type : nil
+                axes.xLog = ChartValues.isLog(type)
+                axes.xWarp = ChartValues.scaleWarp(type)
+            case .dates(let range): axes.xDates = range
+            case .categories: break
             // The chart draws a log axis of its own.
             case .automatic(let includesZero):
-                return AnyView(
-                    view.transformEnvironment(\.chartAxes) {
-                        $0.xIncludesZero = includesZero
-                        $0.xLog = ChartValues.isLog(type)
-                        $0.xWarp = ChartValues.scaleWarp(type)
-                    }
-                )
+                axes.xIncludesZero = includesZero
+                axes.xLog = ChartValues.isLog(type)
+                axes.xWarp = ChartValues.scaleWarp(type)
             case nil:
-                guard typed(type) else { return view }
-                return AnyView(
-                    view.transformEnvironment(\.chartAxes) {
-                        $0.xLog = ChartValues.isLog(type)
-                        $0.xWarp = ChartValues.scaleWarp(type)
-                    }
-                )
+                guard typed(type) else { return }
+                axes.xLog = ChartValues.isLog(type)
+                axes.xWarp = ChartValues.scaleWarp(type)
             }
         }
 
-        private static func yScale(_ view: AnyView, _ modifier: ChartModifier) -> AnyView {
+        private static func yScale(_ axes: inout ChartAxes, _ modifier: ChartModifier) {
             let type = modifier.arguments["type"]
             switch ChartDomain(modifier.arguments["domain"]) {
             // Numbers go to the chart, which widens them to its marks.
             case .numbers(let range):
-                return AnyView(
-                    view.transformEnvironment(\.chartAxes) {
-                        $0.yDomain = range
-                        $0.yType = typed(type) ? type : nil
-                        $0.yLog = ChartValues.isLog(type)
-                        $0.yWarp = ChartValues.scaleWarp(type)
-                    }
-                )
-            case .dates, .categories: return view
+                axes.yDomain = range
+                axes.yType = typed(type) ? type : nil
+                axes.yLog = ChartValues.isLog(type)
+                axes.yWarp = ChartValues.scaleWarp(type)
+            case .dates, .categories: break
             // The chart draws a log axis of its own.
             case .automatic(let includesZero):
-                return AnyView(
-                    view.transformEnvironment(\.chartAxes) {
-                        $0.yIncludesZero = includesZero
-                        $0.yLog = ChartValues.isLog(type)
-                        $0.yWarp = ChartValues.scaleWarp(type)
-                    }
-                )
+                axes.yIncludesZero = includesZero
+                axes.yLog = ChartValues.isLog(type)
+                axes.yWarp = ChartValues.scaleWarp(type)
             case nil:
-                guard typed(type) else { return view }
-                return AnyView(
-                    view.transformEnvironment(\.chartAxes) {
-                        $0.yLog = ChartValues.isLog(type)
-                        $0.yWarp = ChartValues.scaleWarp(type)
-                    }
-                )
+                guard typed(type) else { return }
+                axes.yLog = ChartValues.isLog(type)
+                axes.yWarp = ChartValues.scaleWarp(type)
             }
         }
 
         /// `range: .plotDimension(startPadding:endPadding:)`: room left at the plot's ends.
-        private static func padded(_ view: AnyView, _ modifier: ChartModifier, x: Bool) -> AnyView {
-            guard let (start, end) = ChartValues.plotPadding(modifier.arguments["range"]) else { return view }
-            return AnyView(
-                view.transformEnvironment(\.chartAxes) { axes in
-                    if x { axes.xPadding = (start, end) } else { axes.yPadding = (start, end) }
-                }
-            )
+        private static func padded(_ axes: inout ChartAxes, _ modifier: ChartModifier, x: Bool) {
+            guard let (start, end) = ChartValues.plotPadding(modifier.arguments["range"]) else { return }
+            if x { axes.xPadding = (start, end) } else { axes.yPadding = (start, end) }
         }
 
-        private static let chartAxisModifiers: [String: Modifier] = [
-            "chartXScale": { view, modifier in ChartTables.padded(ChartTables.xScale(view, modifier), modifier, x: true) },
-            "chartYScale": { view, modifier in ChartTables.padded(ChartTables.yScale(view, modifier), modifier, x: false) },
-            "chartXAxis": { view, modifier in
-                guard let nodes = modifier.content["content"] else {
-                    let visibility = ChartValues.visibility(modifier.arguments["visibility"])
-                    return AnyView(view.transformEnvironment(\.chartAxes) { $0.xHidden = visibility == .hidden })
-                }
-                return AnyView(view.transformEnvironment(\.chartAxes) { $0.x = nodes })
+        private static let chartAxisFolds: [String: Fold] = [
+            "chartXScale": { axes, modifier in
+                xScale(&axes, modifier)
+                padded(&axes, modifier, x: true)
             },
-            "chartYAxis": { view, modifier in
-                guard let nodes = modifier.content["content"] else {
-                    let visibility = ChartValues.visibility(modifier.arguments["visibility"])
-                    return AnyView(view.transformEnvironment(\.chartAxes) { $0.yHidden = visibility == .hidden })
-                }
-                return AnyView(view.transformEnvironment(\.chartAxes) { $0.y = nodes })
+            "chartYScale": { axes, modifier in
+                yScale(&axes, modifier)
+                padded(&axes, modifier, x: false)
             },
-            "chartOverlay": { view, modifier in ChartLayered.handedDown(view, ChartLayer(modifier, place: .over)) },
-            "chartBackground": { view, modifier in ChartLayered.handedDown(view, ChartLayer(modifier, place: .behind)) },
-            "chartXSelection": { view, modifier in
+            "chartXAxis": { axes, modifier in
+                guard let nodes = modifier.content["content"] else {
+                    axes.xHidden = ChartValues.visibility(modifier.arguments["visibility"]) == .hidden
+                    return
+                }
+                axes.x = nodes
+            },
+            "chartYAxis": { axes, modifier in
+                guard let nodes = modifier.content["content"] else {
+                    axes.yHidden = ChartValues.visibility(modifier.arguments["visibility"]) == .hidden
+                    return
+                }
+                axes.y = nodes
+            },
+            "chartOverlay": { axes, modifier in axes.overlays.insert(ChartLayer(modifier, place: .over), at: 0) },
+            "chartBackground": { axes, modifier in axes.overlays.insert(ChartLayer(modifier, place: .behind), at: 0) },
+            "chartXSelection": { axes, modifier in
                 // A range goes to the chart, which knows whether its x axis holds dates.
                 if let range = modifier.arguments["range"] {
-                    return AnyView(view.environment(\.chartRangeSelection, range))
+                    axes.xRangeSelection = range
+                    return
                 }
-                let value = modifier.arguments["value"]
-                return AnyView(view.transformEnvironment(\.chartAxes) { $0.xSelection = value })
+                axes.xSelection = modifier.arguments["value"]
             },
-            "chartYSelection": { view, modifier in
+            "chartYSelection": { axes, modifier in
                 // A range up y, as `range:` along x.
                 if let range = modifier.arguments["range"] {
-                    return AnyView(view.environment(\.chartYRangeSelection, range))
+                    axes.yRangeSelection = range
+                    return
                 }
-                let value = modifier.arguments["value"]
-                return AnyView(view.transformEnvironment(\.chartAxes) { $0.ySelection = value })
+                axes.ySelection = modifier.arguments["value"]
             },
-            "chartAngleSelection": { view, modifier in
-                let value = modifier.arguments["value"]
-                return AnyView(view.transformEnvironment(\.chartAxes) { $0.angleSelection = value })
+            "chartAngleSelection": { axes, modifier in axes.angleSelection = modifier.arguments["value"] },
+            "chartScrollableAxes": { axes, modifier in axes.scroll = ChartValues.axes(modifier.arguments["axes"]) ?? [] },
+            "chartXVisibleDomain": { axes, modifier in
+                axes.xVisible = ChartValues.number(modifier.arguments["length"]).map(Double.init)
             },
-            "chartScrollableAxes": { view, modifier in
-                let axes = ChartValues.axes(modifier.arguments["axes"]) ?? []
-                return AnyView(view.transformEnvironment(\.chartAxes) { $0.scroll = axes })
+            "chartYVisibleDomain": { axes, modifier in
+                axes.yVisible = ChartValues.number(modifier.arguments["length"]).map(Double.init)
             },
-            "chartXVisibleDomain": { view, modifier in
-                let length = ChartValues.number(modifier.arguments["length"]).map(Double.init)
-                return AnyView(view.transformEnvironment(\.chartAxes) { $0.xVisible = length })
+            "chartScrollPosition": { axes, modifier in
+                if let x = modifier.arguments["initialX"] { axes.xStart = x }
+                if let y = modifier.arguments["initialY"] { axes.yStart = y }
+                if let x = modifier.arguments["x"] { axes.xPosition = x }
+                if let y = modifier.arguments["y"] { axes.yPosition = y }
             },
-            "chartYVisibleDomain": { view, modifier in
-                let length = ChartValues.number(modifier.arguments["length"]).map(Double.init)
-                return AnyView(view.transformEnvironment(\.chartAxes) { $0.yVisible = length })
+            "chartScrollTargetBehavior": { axes, modifier in
+                axes.scrollTarget = ChartScrollTarget(modifier.arguments["behavior"])
             },
-            "chartScrollPosition": { view, modifier in
-                let x = modifier.arguments["initialX"]
-                let y = modifier.arguments["initialY"]
-                let (xBinding, yBinding) = (modifier.arguments["x"], modifier.arguments["y"])
-                return AnyView(
-                    view.transformEnvironment(\.chartAxes) { axes in
-                        if let x { axes.xStart = x }
-                        if let y { axes.yStart = y }
-                        if let xBinding { axes.xPosition = xBinding }
-                        if let yBinding { axes.yPosition = yBinding }
-                    }
-                )
-            },
-            "chartScrollTargetBehavior": { view, modifier in
-                let target = ChartScrollTarget(modifier.arguments["behavior"])
-                return AnyView(view.transformEnvironment(\.chartAxes) { $0.scrollTarget = target })
-            },
-            "chartLegend": { view, modifier in
+            "chartLegend": { axes, modifier in
                 // Views in place of the entries.
                 if let views = modifier.views["content"] {
-                    return AnyView(
-                        view.transformEnvironment(\.chartAxes) { axes in
-                            axes.legendContent = views
-                            if modifier.arguments["position"] != nil {
-                                axes.legendPosition = ChartValues.positionName(modifier.arguments["position"])
-                            }
-                            axes.legendAlignment = ChartValues.alignment(modifier.arguments["alignment"])
-                            if let spacing = ChartValues.number(modifier.arguments["spacing"]) {
-                                axes.legendSpacing = Double(spacing)
-                            }
-                        }
-                    )
-                }
-                return AnyView(
-                    view.transformEnvironment(\.chartAxes) { axes in
-                        if modifier.arguments["visibility"] != nil {
-                            axes.legend = ChartValues.visibility(modifier.arguments["visibility"])
-                        }
-                        if modifier.arguments["position"] != nil {
-                            axes.legendPosition = ChartValues.positionName(modifier.arguments["position"])
-                        }
-                        if let alignment = ChartValues.alignment(modifier.arguments["alignment"]) { axes.legendAlignment = alignment }
-                        if let spacing = ChartValues.number(modifier.arguments["spacing"]) { axes.legendSpacing = Double(spacing) }
+                    axes.legendContent = views
+                    if modifier.arguments["position"] != nil {
+                        axes.legendPosition = ChartValues.positionName(modifier.arguments["position"])
                     }
-                )
+                    axes.legendAlignment = ChartValues.alignment(modifier.arguments["alignment"])
+                    if let spacing = ChartValues.number(modifier.arguments["spacing"]) { axes.legendSpacing = Double(spacing) }
+                    return
+                }
+                if modifier.arguments["visibility"] != nil {
+                    axes.legend = ChartValues.visibility(modifier.arguments["visibility"])
+                }
+                if modifier.arguments["position"] != nil {
+                    axes.legendPosition = ChartValues.positionName(modifier.arguments["position"])
+                }
+                if let alignment = ChartValues.alignment(modifier.arguments["alignment"]) { axes.legendAlignment = alignment }
+                if let spacing = ChartValues.number(modifier.arguments["spacing"]) { axes.legendSpacing = Double(spacing) }
             },
-            "chartForegroundStyleScale": { view, modifier in
+            "chartForegroundStyleScale": { axes, modifier in
                 let (names, written) = scalePairs(modifier)
                 let colors = written.compactMap(ChartValues.color)
                 if modifier.layoutContent["mapping"] != nil {
-                    return mapped(view, modifier) { view, run in
-                        AnyView(
-                            view.transformEnvironment(\.chartAxes) { axes in
-                                (axes.styleOrder, axes.styleMapping) = (names, { ChartValues.color(run($0)) })
-                            }
-                        )
-                    }
+                    let run = run(modifier)
+                    (axes.styleOrder, axes.styleMapping) = (names, { ChartValues.color(run($0)) })
+                    return
                 }
                 // The colors alone, the series taking them in turn.
                 if modifier.arguments["domain"] == nil, modifier.arguments["pairs"] == nil {
                     // A type alone, by its being written: a type's value doesn't change what's drawn around the chart.
-                    if modifier.arguments.keys.contains("type"), modifier.arguments["range"] == nil { return view }
-                    return AnyView(view.transformEnvironment(\.chartAxes) { $0.styleRange = colors })
+                    if modifier.arguments.keys.contains("type"), modifier.arguments["range"] == nil { return }
+                    axes.styleRange = colors
+                    return
                 }
                 // The values alone, Swift Charts' colors in turn by their order.
                 if modifier.arguments["range"] == nil, modifier.arguments["pairs"] == nil {
-                    return AnyView(view.transformEnvironment(\.chartAxes) { $0.styleOrder = names })
+                    axes.styleOrder = names
+                    return
                 }
-                return AnyView(
-                    view.transformEnvironment(\.chartAxes) { axes in
-                        axes.styleOrder = names
-                        for (name, color) in zip(names, colors) { axes.styles[name] = color }
-                    }
-                )
+                axes.styleOrder = names
+                for (name, color) in zip(names, colors) { axes.styles[name] = color }
             },
-            "chartSymbolScale": { view, modifier in
+            "chartSymbolScale": { axes, modifier in
                 let (names, written) = scalePairs(modifier)
                 // The shapes by their names, those Swift Charts draws (`ChartValues.chartSymbol`).
                 let drawn: Set<String> = ["circle", "square", "triangle", "diamond", "pentagon", "plus", "cross", "asterisk"]
@@ -281,106 +249,83 @@
                     return symbol.name
                 }
                 if modifier.layoutContent["mapping"] != nil {
-                    return mapped(view, modifier) { view, run in
-                        AnyView(
-                            view.transformEnvironment(\.chartAxes) { axes in
-                                axes.symbolOrder = names
-                                axes.symbolMapping = { name in
-                                    if case .symbol(let symbol) = run(name) { symbol.name } else { nil }
-                                }
-                            }
-                        )
+                    let run = run(modifier)
+                    axes.symbolOrder = names
+                    axes.symbolMapping = { name in
+                        if case .symbol(let symbol) = run(name) { symbol.name } else { nil }
                     }
+                    return
                 }
                 // The shapes alone, values taking them in turn; the values alone, Swift Charts' shapes by their order.
                 if modifier.arguments["domain"] == nil, modifier.arguments["pairs"] == nil {
-                    return AnyView(view.transformEnvironment(\.chartAxes) { $0.symbolRange = shapes })
+                    axes.symbolRange = shapes
+                    return
                 }
                 if modifier.arguments["range"] == nil, modifier.arguments["pairs"] == nil {
-                    return AnyView(view.transformEnvironment(\.chartAxes) { $0.symbolOrder = names })
+                    axes.symbolOrder = names
+                    return
                 }
                 let pairs = Array(zip(names, shapes))
-                return AnyView(
-                    view.transformEnvironment(\.chartAxes) { axes in
-                        axes.symbolOrder = pairs.map(\.0)
-                        for (name, shape) in pairs { axes.symbols[name] = shape }
-                    }
-                )
+                axes.symbolOrder = pairs.map(\.0)
+                for (name, shape) in pairs { axes.symbols[name] = shape }
             },
-            "chartLineStyleScale": { view, modifier in
+            "chartLineStyleScale": { axes, modifier in
                 let (names, written) = scalePairs(modifier)
                 let styles = written.compactMap { ChartValues.strokeStyle($0) }
                 if modifier.layoutContent["mapping"] != nil {
-                    return mapped(view, modifier) { view, run in
-                        AnyView(
-                            view.transformEnvironment(\.chartAxes) { axes in
-                                (axes.lineStyleOrder, axes.lineStyleMapping) = (names, { ChartValues.strokeStyle(run($0)) })
-                            }
-                        )
-                    }
+                    let run = run(modifier)
+                    (axes.lineStyleOrder, axes.lineStyleMapping) = (names, { ChartValues.strokeStyle(run($0)) })
+                    return
                 }
                 if modifier.arguments["domain"] == nil, modifier.arguments["pairs"] == nil {
-                    return AnyView(view.transformEnvironment(\.chartAxes) { $0.lineStyleRange = styles })
+                    axes.lineStyleRange = styles
+                    return
                 }
                 if modifier.arguments["range"] == nil, modifier.arguments["pairs"] == nil {
-                    return AnyView(view.transformEnvironment(\.chartAxes) { $0.lineStyleOrder = names })
+                    axes.lineStyleOrder = names
+                    return
                 }
                 let pairs = Array(zip(names, styles))
-                return AnyView(
-                    view.transformEnvironment(\.chartAxes) { axes in
-                        axes.lineStyleOrder = pairs.map(\.0)
-                        for (name, style) in pairs { axes.lineStyles[name] = style }
-                    }
-                )
+                axes.lineStyleOrder = pairs.map(\.0)
+                for (name, style) in pairs { axes.lineStyles[name] = style }
             },
-            "chartSymbolSizeScale": { view, modifier in
+            "chartSymbolSizeScale": { axes, modifier in
                 let (names, written) = scalePairs(modifier)
                 let sizes = written.compactMap { ChartValues.number($0).map(Double.init) }
                 if modifier.layoutContent["mapping"] != nil {
-                    return mapped(view, modifier) { view, run in
-                        AnyView(
-                            view.transformEnvironment(\.chartAxes) { axes in
-                                (axes.sizeOrder, axes.sizeMapping) = (
-                                    names, { ChartValues.number(run($0)).map(Double.init) }
-                                )
-                            }
-                        )
-                    }
+                    let run = run(modifier)
+                    (axes.sizeOrder, axes.sizeMapping) = (names, { ChartValues.number(run($0)).map(Double.init) })
+                    return
                 }
                 if modifier.arguments.keys.contains("type"), modifier.arguments["domain"] == nil,
                     modifier.arguments["range"] == nil
                 {
-                    return view
+                    return
                 }
                 // Numbers, or none given: sizes from the range's low to its high.
                 if case .numbers(let domain)? = ChartDomain(modifier.arguments["domain"]), let low = sizes.min(),
                     let high = sizes.max()
                 {
-                    return AnyView(view.transformEnvironment(\.chartAxes) { ($0.sizeRange, $0.sizeDomain) = (low...high, domain) })
+                    (axes.sizeRange, axes.sizeDomain) = (low...high, domain)
+                    return
                 }
                 if modifier.arguments["domain"] == nil, modifier.arguments["pairs"] == nil, let low = sizes.min(),
                     let high = sizes.max()
                 {
-                    return AnyView(view.transformEnvironment(\.chartAxes) { $0.sizeRange = low...high })
+                    axes.sizeRange = low...high
+                    return
                 }
                 // The names alone, sizes by their order, as names are sized with no scale.
                 if modifier.arguments["range"] == nil, modifier.arguments["pairs"] == nil {
-                    return AnyView(view.transformEnvironment(\.chartAxes) { $0.sizeOrder = names })
+                    axes.sizeOrder = names
+                    return
                 }
                 let pairs = Array(zip(names, sizes))
-                return AnyView(
-                    view.transformEnvironment(\.chartAxes) { axes in
-                        axes.sizeOrder = pairs.map(\.0)
-                        for (name, size) in pairs { axes.sizes[name] = size }
-                    }
-                )
+                axes.sizeOrder = pairs.map(\.0)
+                for (name, size) in pairs { axes.sizes[name] = size }
             },
-            "chartXAxisLabel": { view, modifier in
-                AnyView(view.transformEnvironment(\.chartAxes) { $0.xTitle = Self.title(modifier) })
-            },
-            "chartYAxisLabel": { view, modifier in
-                AnyView(view.transformEnvironment(\.chartAxes) { $0.yTitle = Self.title(modifier) })
-            },
+            "chartXAxisLabel": { axes, modifier in axes.xTitle = Self.title(modifier) },
+            "chartYAxisLabel": { axes, modifier in axes.yTitle = Self.title(modifier) },
         ]
     }
 
@@ -434,6 +379,9 @@
         package var yIncludesZero = true
         /// `chartXAxisStyle { axis in … }` and y's: each axis's area, as large as the plot, its modifiers.
         package var axisStyles: [ChartNode] = []
+        /// `chartXSelection(range:)`'s and `chartYSelection(range:)`'s bindings.
+        package var xRangeSelection: ChartValue?
+        package var yRangeSelection: ChartValue?
         package var y: [ChartNode]?
         /// Number domains given with chartXScale and chartYScale.
         package var xDomain: ClosedRange<Double>?
@@ -729,14 +677,6 @@
         }
     }
 
-    /// A chart with a layer, handed down for the engine to draw with its own proxy (EngineChartFrame); Swift Charts'
-    /// modifier with its proxy where a lab installs it.
-    enum ChartLayered {
-        static func handedDown(_ view: AnyView, _ layer: ChartLayer) -> AnyView {
-            AnyView(view.transformEnvironment(\.chartAxes) { $0.overlays.insert(layer, at: 0) })
-        }
-    }
-
     /// A chart overlay's content, evaluated with the chart's proxy as data: `plotSize`, `plotFrame`, and each
     /// axis as the values at its two ends, so that `position(forX:)` and `position(forY:)` map values linearly,
     /// as ChartProxy does for number and date scales (CardRuntime's Evaluation+ChartProxy).
@@ -800,16 +740,6 @@
                 "y": scale(y, length: size.height),
                 "xNames": .array(names.0.map(ChartValue.string)), "yNames": .array(names.1.map(ChartValue.string)),
             ])
-        }
-    }
-
-    /// A scale's mapping, run where the chart asks.
-    package struct ScaleMapping: ViewModifier {
-        let mapping: ChartCallable?
-        let scale: @MainActor (AnyView, @escaping (String) -> ChartValue) -> AnyView
-
-        package func body(content: Content) -> some View {
-            scale(AnyView(content)) { name in mapping?.call([.string(name)]) ?? .null }
         }
     }
 #endif

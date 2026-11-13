@@ -4,27 +4,25 @@
     /// Interacting with a chart: `.chartGesture { proxy in … }` over the plot, `.chartPlotStyle { plot in … }`
     /// and `.chartXSelection(range:)` (StandardCatalog+ChartInteraction), as the engine takes them.
     extension ChartTables {
-        static let chartInteractionModifiers: [String: Modifier] = [
+        static let chartInteractionFolds: [String: Fold] = [
             // A clear plot-sized view with the gesture (Lowering+ChartInteraction), over the plot: its
             // locations are the plot's, as `proxy.value(atX:)` reads them (EngineChartFrame).
-            "chartGesture": { view, modifier in
-                AnyView(ChartLayered.handedDown(view, ChartLayer(modifier, place: .plot)))
-            },
+            "chartGesture": { axes, modifier in axes.overlays.insert(ChartLayer(modifier, place: .plot), at: 0) },
             // The plot's modifiers, compiled onto an EmptyView, put on the plot: the engine styles its plot itself
             // (EngineChartFrame).
-            "chartPlotStyle": { view, modifier in
-                guard let node = modifier.content["content"]?.first else { return view }
-                return AnyView(view.transformEnvironment(\.chartAxes) { $0.plotStyle = node })
+            "chartPlotStyle": { axes, modifier in
+                guard let node = modifier.content["content"]?.first else { return }
+                axes.plotStyle = node
             },
             // The axis's area, as large as the plot, given its modifiers: the engine draws its background behind
             // the plot (EngineAxisStyle).
-            "chartXAxisStyle": { view, modifier in
-                guard let node = modifier.content["content"]?.first else { return view }
-                return AnyView(view.transformEnvironment(\.chartAxes) { $0.axisStyles.append(node) })
+            "chartXAxisStyle": { axes, modifier in
+                guard let node = modifier.content["content"]?.first else { return }
+                axes.axisStyles.append(node)
             },
-            "chartYAxisStyle": { view, modifier in
-                guard let node = modifier.content["content"]?.first else { return view }
-                return AnyView(view.transformEnvironment(\.chartAxes) { $0.axisStyles.append(node) })
+            "chartYAxisStyle": { axes, modifier in
+                guard let node = modifier.content["content"]?.first else { return }
+                axes.axisStyles.append(node)
             },
         ]
     }
