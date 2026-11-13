@@ -1229,7 +1229,9 @@
             thinned = true
             merged = indices
             if let extent { reach(extent) }
-            if laidOut == .zero { setNeedsLayout() }
+            // Not laid out yet (a chart just made, or one fitted to its ends again): the layout sets the scale and
+            // draws the tiles, once, at the chart's size.
+            guard laidOut != .zero else { return setNeedsLayout() }
             if ontop {
                 CATransaction.begin()
                 CATransaction.setDisableActions(true)
