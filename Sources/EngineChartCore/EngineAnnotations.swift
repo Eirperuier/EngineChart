@@ -40,6 +40,8 @@
         }
 
         var id: Int
+        /// The mark it's of, as written.
+        var node: ChartNodeID?
         /// Where the mark stands: x, in the middle of its band where it has one; y its top, nil for a rule up the
         /// plot (then the plot's top).
         var x: Double
@@ -164,6 +166,7 @@
                             content: view.views["content"]
                         )
                         (made.overflow, made.symbol) = ((.disabled, .disabled), true)
+                        made.node = node.id
                         symbols.append(made)
                     }
                     // A bar along x from its start to its end: its annotation by the bar, as Swift Charts puts it.
@@ -193,6 +196,7 @@
                         spacing: ChartValues.number(annotation.arguments["spacing"]).map(Double.init),
                         content: annotation.views["content"]
                     )
+                    made.node = node.id
                     if let knockout = node.modifiers.last(where: { $0.name == "annotationKnockout" }) {
                         made.knockout = ChartValues.number(knockout.arguments["width"]).map(Double.init) ?? 8
                     }
