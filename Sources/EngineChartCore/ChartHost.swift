@@ -59,10 +59,11 @@
 
             /// Its size for `proposal`, as `ChartView` takes it: the room it's offered, and offered no height or all
             /// there is, no taller than reads well (`ComfortableChart`).
-            public func size(width: CGFloat?, height: CGFloat?) -> CGSize {
+            /// The same for every chart, so measured on any thread (a list measures its cards side by side).
+            public nonisolated static func size(width: CGFloat?, height: CGFloat?) -> CGSize {
                 let width = width ?? 0
                 if let height, height.isFinite { return CGSize(width: width, height: height) }
-                return CGSize(width: width, height: max(ComfortableChart(rows: 0).most(width), 1))
+                return CGSize(width: width, height: max(ComfortableChart.most(width, rows: 0), 1))
             }
         }
 

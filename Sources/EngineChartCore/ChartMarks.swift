@@ -291,7 +291,10 @@
 
         package init(rows: Int) { self.rows = rows }
 
-        package func most(_ width: CGFloat) -> CGFloat { max(width * 0.75, CGFloat(rows) * 28) }
+        package func most(_ width: CGFloat) -> CGFloat { Self.most(width, rows: rows) }
+
+        /// The most it's as high at `width`, `rows` of names up y: on any thread.
+        package nonisolated static func most(_ width: CGFloat, rows: Int) -> CGFloat { max(width * 0.75, CGFloat(rows) * 28) }
 
         package func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
             guard let chart = subviews.first else { return .zero }
