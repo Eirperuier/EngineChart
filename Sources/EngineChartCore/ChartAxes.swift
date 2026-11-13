@@ -33,7 +33,7 @@
         }
 
         /// A scale's mapping (`chartSymbolScale { name in … }`): its closure, run for a value where the chart asks.
-        @MainActor package static func run(_ modifier: ChartModifier) -> (String) -> ChartValue {
+        package static func run(_ modifier: ChartModifier) -> @Sendable (String) -> ChartValue {
             let mapping = modifier.functions["mapping"]
             return { name in mapping?.call([.string(name)]) ?? .null }
         }
@@ -41,14 +41,14 @@
         /// What a chart modifier does to the chart, as the engine takes it: its axes, scales, legend and what's drawn
         /// over and behind it, changed. Done from the outermost modifier in, as SwiftUI hands the environment down: the
         /// one written nearest the chart says last.
-        package typealias Fold = @MainActor @Sendable (inout ChartAxes, ChartModifier) -> Void
+        package typealias Fold = @Sendable (inout ChartAxes, ChartModifier) -> Void
 
         /// Each chart modifier as the engine takes it, with no view: the same as `chartViewModifiers`.
         package static let chartAxesFolds: [String: Fold] = chartInteractionFolds.merging(chartAxisFolds) { first, _ in first }
 
         /// The chart's axes under `modifiers` (as written on it, nearest first) from `outer`'s, as the environment hands
         /// them down to it.
-        @MainActor package static func axes(_ modifiers: [ChartModifier], from outer: ChartAxes = ChartAxes()) -> ChartAxes {
+        package static func axes(_ modifiers: [ChartModifier], from outer: ChartAxes = ChartAxes()) -> ChartAxes {
             var axes = outer
             for modifier in modifiers.reversed() { chartAxesFolds[modifier.name]?(&axes, modifier) }
             return axes
@@ -364,7 +364,7 @@
     /// and its y counterpart, handed down to the charts under them. A chart
     /// builds them itself: marks that depend on their value need to know
     /// what the axis plots, and only the chart's marks say.
-    package struct ChartAxes {
+    package struct ChartAxes: Sendable {
         package var x: [ChartNode]?
         /// The card's text's three levels where it reads on a background or a field (`ReadableOn`), which the engine's
         /// marks take as Swift Charts' take the foreground style's (`EngineChart.markColor`); nil on the plain panel.
@@ -442,7 +442,7 @@
         package var yTitle: Title?
 
         /// An axis's title: what's written, where ("automatic", "top", "leading", …) and how far off.
-        package struct Title {
+        package struct Title: Sendable {
             package var text: String
             package var position: String
             package var alignment: Alignment?
@@ -462,10 +462,10 @@
         package var lineStyleRange: [StrokeStyle] = []
         /// A scale's `mapping:`, the card's closure run for a value where it's drawn: its color, shape (by name),
         /// stroke or size; nil where it gives none.
-        package var styleMapping: ((String) -> Color?)?
-        package var symbolMapping: ((String) -> String?)?
-        package var lineStyleMapping: ((String) -> StrokeStyle?)?
-        package var sizeMapping: ((String) -> Double?)?
+        package var styleMapping: (@Sendable (String) -> Color?)?
+        package var symbolMapping: (@Sendable (String) -> String?)?
+        package var lineStyleMapping: (@Sendable (String) -> StrokeStyle?)?
+        package var sizeMapping: (@Sendable (String) -> Double?)?
 
         /// Where a value stands among a scale's: its place in `order`, else after those in the order values come
         /// (`seen`, which holds it).

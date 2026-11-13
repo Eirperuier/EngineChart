@@ -49,7 +49,7 @@
         }
 
         /// What a chart reads off every one of its marks, gathered in one walk (`ChartMarkSurvey`).
-        @MainActor static func survey(_ marks: [ChartNode]) -> ChartMarkSurvey {
+        static func survey(_ marks: [ChartNode]) -> ChartMarkSurvey {
             fact(marks, "survey") { ChartMarkSurvey(marks) }
         }
 
@@ -116,7 +116,7 @@
         var annotated = false
         var symbolViews = false
 
-        @MainActor init(_ marks: [ChartNode]) {
+        init(_ marks: [ChartNode]) {
             var (xSeen, ySeen, seriesSeen, symbolNamed) = (Set<String>(), Set<String>(), Set<String>(), Set<String>())
             var (low, high, numbered) = (Double.infinity, -Double.infinity, true)
             func walk(_ nodes: [ChartNode]) {
@@ -143,7 +143,7 @@
         }
 
         /// A mark's series, the values its styles are by, and its shape.
-        @MainActor private mutating func survey(
+        private mutating func survey(
             _ node: ChartNode,
             _ seriesSeen: inout Set<String>,
             _ symbolNamed: inout Set<String>

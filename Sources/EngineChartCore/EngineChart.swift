@@ -799,7 +799,7 @@
         }
 
         /// Whether a modifier is `.symbol { … }`, a view for a symbol.
-        static func isSymbolView(_ modifier: ChartModifier) -> Bool {
+        nonisolated static func isSymbolView(_ modifier: ChartModifier) -> Bool {
             modifier.name == "symbol" && modifier.content["content"] != nil
         }
 

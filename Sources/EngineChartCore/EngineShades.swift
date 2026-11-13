@@ -26,13 +26,13 @@
         /// The scale where every mark styled by a value is styled by a number; nil where any by something else, or where
         /// the card maps values to colors itself. It stops at the first mark styled by anything else: most charts are
         /// styled by names, or not at all, and this is asked as often as the chart is drawn.
-        @MainActor init?(_ marks: [ChartNode], axes: ChartAxes) {
+        init?(_ marks: [ChartNode], axes: ChartAxes) {
             guard axes.styles.isEmpty, let (low, high) = Self.levels(marks) else { return nil }
             (self.low, self.high, self.steps) = (low, high, axes.styleRange)
         }
 
         /// The least and most number the marks are styled by, where all styled by a value are styled by a number.
-        @MainActor private static func levels(_ marks: [ChartNode]) -> (Double, Double)? {
+        private static func levels(_ marks: [ChartNode]) -> (Double, Double)? {
             ChartMarkFacts.survey(marks).levels
         }
 

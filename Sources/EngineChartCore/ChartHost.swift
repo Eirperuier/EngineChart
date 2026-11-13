@@ -19,7 +19,7 @@
         }
 
         /// What a chart is drawn from: its marks, its axes and the colors of the text where it reads.
-        @MainActor public struct Chart {
+        public struct Chart: Sendable {
             var marks: [ChartNode]
             var axes: ChartAxes
 
@@ -37,7 +37,7 @@
                 if EnginePie.holds(marks) { return false }
                 if axes.legend != .hidden {
                     if EngineShades(marks, axes: axes) != nil { return false }
-                    if !EngineLegend(marks, axes: axes).entries.isEmpty || axes.legendContent != nil { return false }
+                    if !EngineChart.legend(marks, axes: axes).isEmpty || axes.legendContent != nil { return false }
                 }
                 if !axes.overlays.isEmpty || axes.plotStyle != nil || !axes.axisStyles.isEmpty { return false }
                 if axes.xTitle != nil || axes.yTitle != nil { return false }
