@@ -58,7 +58,7 @@
 
         var fitsEnds = false {
             // Its end bars stand half out past the plot, as Swift Charts' do.
-            didSet { scroller.clipsToBounds = !(fitsEnds || unclipped) }
+            didSet { clipPlot() }
         }
         /// Scrolling, bars a unit long stand centered on their value, x reaching from the first's middle to the
         /// last's, as Swift Charts' do (iOS 27, measured); else in their slot, as Health's.
@@ -70,7 +70,10 @@
         private var dragFrom = 0.0
         /// Marks drawn whole past the plot's edges, as Swift Charts draws a chart that doesn't scroll.
         var unclipped = false {
-            didSet { scroller.clipsToBounds = !(fitsEnds || unclipped) }
+            didSet {
+                clipPlot()
+                placePlot()
+            }
         }
         private var color: UIColor { layers.first?.color ?? .tintColor }
         /// How the y scale reaches: as the card set it (`chartYScale(domain:)`), else over everything, with 0
@@ -102,6 +105,41 @@
         private let calendar = Calendar.current
 
         private let scroller = UIScrollView()
+        /// What the marks are drawn on where the chart doesn't scroll along x: a plain view where the scroll view
+        /// would be, as far along as it says. A scroll view in a list is one more the list tells of its geometry
+        /// each frame it scrolls, and one made is costly: a chart that doesn't scroll has none on the screen.
+        private let still = UIView()
+        /// Whether it scrolls along x: a card's chart where it says so (`chartScrollableAxes`), one with a source.
+        private var scrolls: Bool { !unclipped || source != nil }
+        private var plotView: UIView { scrolls ? scroller : still }
+
+        /// The marks on the scroll view where it scrolls, else on the plain view, in its place among its views.
+        private func placePlot() {
+            let view = plotView
+            guard content.superlayer !== view.layer else { return }
+            let other = view === scroller ? still : scroller
+            if other.superview === self {
+                insertSubview(view, aboveSubview: other)
+                other.removeFromSuperview()
+            } else {
+                insertSubview(view, at: 0)
+            }
+            view.layer.addSublayer(content)
+            followScroller()
+        }
+
+        private func clipPlot() {
+            scroller.clipsToBounds = !(fitsEnds || unclipped)
+            still.clipsToBounds = scroller.clipsToBounds
+        }
+
+        /// The plain view where the scroll view is and as far along.
+        private func followScroller() {
+            guard !scrolls else { return }
+            still.frame = scroller.frame
+            still.bounds.origin = scroller.contentOffset
+        }
+
         /// Whether a finger moves it or it still coasts or bounces.
         var moving: Bool { scroller.isTracking || scroller.isDragging || scroller.isDecelerating }
         private let content = CALayer()
@@ -222,8 +260,7 @@
             super.init(frame: .zero)
             scroller.delegate = self
             scroller.showsHorizontalScrollIndicator = false
-            scroller.layer.addSublayer(content)
-            addSubview(scroller)
+            placePlot()
             hold.addTarget(self, action: #selector(held(_:)))
             hold.minimumPressDuration = 0.15
             hold.delegate = self
@@ -233,7 +270,6 @@
             yScroller.isUserInteractionEnabled = false
             yScroller.showsVerticalScrollIndicator = false
             yScroller.bounces = false
-            addSubview(yScroller)
             if source != nil || layers.allSatisfy({ $0.top.count == 0 }) {
                 // Laid out at once, empty: its blocks asked for as it is, a card's points to come.
                 plots = Self.plots(layers)
@@ -352,6 +388,7 @@
             }
             keeping = nil
             placing = false
+            followScroller()
             tiles.values.forEach { $0.layer.removeFromSuperlayer() }
             tiles = [:]
             // The scale's lines span the plot: drawn again for its width.
@@ -379,6 +416,9 @@
                 let pan = yScroller.panGestureRecognizer
                 if yWindow != nil, pan.view !== self { addGestureRecognizer(pan) }
                 if yWindow == nil, pan.view === self { removeGestureRecognizer(pan) }
+                // Among its views only where it scrolls along y, as the scroll view along x.
+                if yWindow != nil, yScroller.superview == nil { addSubview(yScroller) }
+                if yWindow == nil, yScroller.superview != nil { yScroller.removeFromSuperview() }
             }
         }
         /// Where what shows along y opens, as its top in y's values; nil, at the top, as Swift Charts' does.
@@ -719,7 +759,7 @@
                     )
                 }
                 // Under the marks: one standing over the axis's values covers them, as in Swift Charts.
-                if yLabels.superview == nil { insertSubview(yLabels, belowSubview: scroller) }
+                if yLabels.superview == nil { insertSubview(yLabels, belowSubview: plotView) }
                 yLabels.addSubview(label)
                 ticks[value] = (line, label)
             }
@@ -1272,6 +1312,7 @@
         package func scrollViewDidScroll(_ scrollView: UIScrollView) {
             // Its size being set moves it on the way to where it's put: not a scroll.
             guard !placing else { return }
+            followScroller()
             updateTiles()
             tellShown()
             fetch()
