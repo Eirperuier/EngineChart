@@ -644,7 +644,14 @@
             /// A layer's marks in a tile as a layer, styled as they're drawn, over the plot; a material the system's blur of
             /// what's under it where `backdrops` (`MarksLayer.backdrops`).
             func marksLayer(_ number: Int, tile index: Int, backdrops: Bool = true) -> CAShapeLayer {
-                let style = style(of: number)
+                var style = style(of: number)
+                let path = path(of: index, layer: number)
+                // See-through marks none of which overlap have nothing to build up over: filled as a shape layer fills
+                // them, not drawn into a picture the plot's size (a heat grid's cells, a layer for each color).
+                let drawn = layers[number]
+                if style.drawsItself, let seeThrough = style.seeThrough, drawn.fill == nil, drawn.blur == nil, path.map(Self.apart) ?? true {
+                    (style.drawsItself, style.fill, style.seeThrough) = (false, seeThrough, nil)
+                }
                 let marks = style.drawsItself ? MarksLayer() : CAShapeLayer()
                 (marks as? MarksLayer)?.backdrops = backdrops
                 marks.contentsScale = traits.scale
@@ -652,8 +659,40 @@
                 // Scrolling along y, what's past the plot's top and bottom is cut off.
                 marks.masksToBounds = yWindow != nil
                 style.apply(to: marks)
-                marks.path = path(of: index, layer: number)
+                marks.path = path
                 return marks
+            }
+
+            /// Whether no two of `path`'s shapes (each from where it moves to) reach into each other: their bounds apart.
+            static func apart(_ path: CGPath) -> Bool {
+                var boxes: [CGRect] = []
+                var box = CGRect.null
+                path.applyWithBlock { element in
+                    let element = element.pointee
+                    let count =
+                        switch element.type {
+                        case .moveToPoint, .addLineToPoint: 1
+                        case .addQuadCurveToPoint: 2
+                        case .addCurveToPoint: 3
+                        default: 0
+                        }
+                    if element.type == .moveToPoint, !box.isNull {
+                        boxes.append(box)
+                        box = .null
+                    }
+                    for index in 0..<count { box = box.union(CGRect(origin: element.points[index], size: .zero)) }
+                }
+                if !box.isNull { boxes.append(box) }
+                guard boxes.count > 1 else { return true }
+                boxes.sort { $0.minX < $1.minX }
+                // Swept along x: each against those still reaching past where it starts.
+                var open: [CGRect] = []
+                for box in boxes {
+                    open.removeAll { $0.maxX <= box.minX }
+                    if open.contains(where: { $0.minY < box.maxY && box.minY < $0.maxY && $0.maxX > box.minX }) { return false }
+                    open.append(box)
+                }
+                return true
             }
 
             /// Each layer's marks in a tile, by layer, laid in `tile`: layers with a mask in a group of their own the mask
@@ -718,11 +757,11 @@
             var style = Style()
             // See-through, each mark is drawn over the others, so where they overlap they build up, as Swift Charts' do
             // (iOS 27, measured, `compositingLayer()` or not).
-            let translucent = drawn.mark.filled && !drawn.look.strokedRule && drawn.color.cgColor.alpha < 1 && !drawn.look.hollow
+            let color = traits.resolve(drawn.color)
+            let translucent = drawn.mark.filled && !drawn.look.strokedRule && color.alpha < 1 && !drawn.look.hollow
             style.drawsItself = translucent || drawn.blur != nil || drawn.fill != nil
             // A joined band is one shape, filled at once.
             style.whole = drawn.look.join != nil
-            let color = traits.resolve(drawn.color)
             switch drawn.mark {
             case .line, .curve:
                 (style.fill, style.stroke, style.lineWidth, style.join, style.cap) = (nil, color, 2, .round, .round)

@@ -1565,7 +1565,7 @@
                     layer.color ?? (layer.styled ? axes.color(of: layer.name, seen: named) : nil)
                     ?? Self.markColor(ink: axes.ink)
                 if let opacity = layer.opacity { color = color.opacity(opacity) }
-                let made = shown.colors[color] ?? ChartColor(color)
+                let made = shown.colors[color] ?? Self.platformColor(color, in: given)
                 shown.colors[color] = made
                 // A rule at a period stands in its middle; a centered bar's slot has its value in the middle.
                 // Marks one by one at a unit stand in its band's middle, a line's and an area's points too.
@@ -1788,6 +1788,22 @@
 
         /// The color of the series at `index` among those `foregroundStyle(by:)` names: the card's colors in
         /// turn (`chartForegroundStyleScale(range:)`), else Swift Charts'.
+        /// `color` as the platform's, light and dark: resolved in `environment` where it's given, each way once, not
+        /// as UIKit resolves a SwiftUI color, an environment made from the traits each time it's asked (a heat grid's
+        /// hundred colors, a millisecond each as it's first shown).
+        static func platformColor(_ color: Color, in environment: EnvironmentValues?) -> ChartColor {
+            #if canImport(UIKit) && !os(watchOS)
+                guard var light = environment else { return ChartColor(color) }
+                var dark = light
+                light.colorScheme = .light
+                dark.colorScheme = .dark
+                let (lit, darkened) = (UIColor(cgColor: color.resolve(in: light).cgColor), UIColor(cgColor: color.resolve(in: dark).cgColor))
+                return UIColor { $0.userInterfaceStyle == .dark ? darkened : lit }
+            #else
+                return ChartColor(color)
+            #endif
+        }
+
         static func seriesColor(_ index: Int, axes: ChartAxes) -> Color {
             let colors = axes.styleRange.isEmpty ? seriesColors : axes.styleRange
             return colors[index % colors.count]
