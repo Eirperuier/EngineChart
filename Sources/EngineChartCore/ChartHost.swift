@@ -152,29 +152,33 @@
             /// Whether it's drawn here: marks and axes only, nothing of the caller's views, nothing picked or scrolled.
             public var supported: Bool { refusal == nil }
 
-            /// Why it isn't drawn here, where it isn't.
-            public var refusal: String? { Self.refusal(marks, axes) }
+            /// Why it isn't drawn here, the first reason found; nil where it is.
+            public var refusal: String? { refusals.first }
 
-            static func refusal(_ marks: [ChartNode], _ axes: ChartAxes) -> String? {
+            /// All that keeps it from being drawn here.
+            public var refusals: [String] { Self.refusals(marks, axes) }
+
+            static func refusals(_ marks: [ChartNode], _ axes: ChartAxes) -> [String] {
+                var found: [String] = []
                 if EnginePie.holds(marks) {
                     // Its sectors and legend drawn here (`ChartHost.showPie`), as `EnginePie` draws them.
                     if axes.legend != .hidden, EngineShades(marks, axes: axes) != nil || axes.legendContent != nil {
-                        return "a pie's legend of shades or views"
+                        found.append("a pie's legend of shades or views")
                     }
-                    if !axes.overlays.isEmpty { return "a pie with views over or behind it" }
-                    return nil
+                    if !axes.overlays.isEmpty { found.append("a pie with views over or behind it") }
+                    return found
                 }
                 if axes.legend != .hidden {
-                    if EngineShades(marks, axes: axes) != nil { return "a legend of shades" }
-                    if axes.legendContent != nil { return "a legend of views" }
-                    if !EngineChart.legend(marks, axes: axes).isEmpty { return "a legend" }
+                    if EngineShades(marks, axes: axes) != nil { found.append("a legend of shades") }
+                    if axes.legendContent != nil { found.append("a legend of views") }
+                    if !EngineChart.legend(marks, axes: axes).isEmpty { found.append("a legend") }
                 }
-                if axes.overlays.contains(where: { $0.place == .plot }) { return "a gesture (chartGesture)" }
-                if axes.plotStyle != nil { return "a plot style" }
-                if !axes.axisStyles.isEmpty { return "an axis style" }
-                if axes.xTitle != nil || axes.yTitle != nil { return "an axis title" }
-                if axes.scroll != nil || axes.xPosition != nil || axes.yPosition != nil { return "scrolling" }
-                return nil
+                if axes.overlays.contains(where: { $0.place == .plot }) { found.append("a gesture (chartGesture)") }
+                if axes.plotStyle != nil { found.append("a plot style") }
+                if !axes.axisStyles.isEmpty { found.append("an axis style") }
+                if axes.xTitle != nil || axes.yTitle != nil { found.append("an axis title") }
+                if axes.scroll != nil || axes.xPosition != nil || axes.yPosition != nil { found.append("scrolling") }
+                return found
             }
 
             /// Its names of categories up y: as many rows as it may be as high as (`size`).
