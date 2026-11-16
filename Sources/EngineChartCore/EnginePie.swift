@@ -64,18 +64,29 @@
             return found
         }
 
-        var body: some View {
-            let sectors = Self.sectors(marks)
-            // Each series in its color whether the legend shows or not.
+        /// Each sector's color: its own, its shade, its series' (whether the legend shows or not), else the marks'.
+        static func colors(_ sectors: [Sector], _ marks: [ChartNode], axes: ChartAxes) -> [Color] {
             let series = EngineChart.legend(marks, axes: axes)
-            let legend = axes.legend == .hidden ? [] : series
             let named = Dictionary(series.map { ($0.name, $0.color) }, uniquingKeysWith: { first, _ in first })
             let shades = EngineShades(marks, axes: axes)
-            let colors = sectors.map { sector in
+            return sectors.map { sector in
                 let shade = shades.flatMap { shades in Double(sector.series).map { shades.color(shades.shade($0)) } }
                 let color = sector.color ?? shade ?? named[sector.series] ?? EngineChart.markColor(ink: axes.ink)
                 return sector.opacity.map { color.opacity($0) } ?? color
             }
+        }
+
+        /// The value at `point`, counted clockwise from 12 o'clock round the whole of `total` from `center`.
+        static func value(at point: CGPoint, center: CGPoint, total: Double) -> Double {
+            let turn = atan2(point.x - center.x, center.y - point.y) / (2 * .pi)
+            return (turn < 0 ? turn + 1 : turn) * total
+        }
+
+        var body: some View {
+            let sectors = Self.sectors(marks)
+            let legend = axes.legend == .hidden ? [] : EngineChart.legend(marks, axes: axes)
+            let shades = EngineShades(marks, axes: axes)
+            let colors = Self.colors(sectors, marks, axes: axes)
             GeometryReader { space in
                 VStack(alignment: .leading, spacing: 3.2) {
                     EngineFigureShown(host: EnginePieFigure(sectors: sectors, colors: colors))
@@ -107,8 +118,7 @@
             let center = CGPoint(x: canvas.width / 2, y: canvas.height / 2)
             return DragGesture(minimumDistance: 0)
                 .onChanged { drag in
-                    let turn = atan2(drag.location.x - center.x, center.y - drag.location.y) / (2 * .pi)
-                    selection?.wrappedValue = .number((turn < 0 ? turn + 1 : turn) * total)
+                    selection?.wrappedValue = .number(Self.value(at: drag.location, center: center, total: total))
                 }
                 .onEnded { _ in selection?.wrappedValue = .null }
         }

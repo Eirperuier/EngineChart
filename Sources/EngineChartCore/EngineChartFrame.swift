@@ -178,6 +178,12 @@
             guard let geometry = place.geometry, let frame = plotFrame else {
                 return ChartOverlayView.value(size: .zero, frame: .zero, x: nil, y: nil)
             }
+            return Self.proxy(geometry, plot: frame, dates: dates, names: names)
+        }
+
+        /// The proxy as a card's code reads it, its marks standing as `geometry` says, the plot at `plot` in the whole
+        /// chart (`ChartHost.proxy` too).
+        static func proxy(_ geometry: PlotGeometry, plot frame: CGRect, dates: Bool, names: ([String], [String])) -> ChartValue {
             let size = geometry.plot
             let from = geometry.start + geometry.offset / geometry.pitch - geometry.shift
             let to = from + size.width / geometry.pitch

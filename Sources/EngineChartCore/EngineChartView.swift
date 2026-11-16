@@ -896,11 +896,13 @@
                 let link = CADisplayLink(target: self, selector: #selector(selectFrame))
                 link.add(to: .main, forMode: .common)
                 selectLink = link
-                selectAt = hold.location(in: scroller)
+                // Along what the marks are drawn on, as far along as it is: the scroll view where the chart scrolls, else
+                // the plain view in its place (one not on the screen tells nothing of where a finger is).
+                selectAt = hold.location(in: plotView)
                 selectFrame()
             case .changed:
                 // Only where the finger is now: told once a frame, however fast its moves come.
-                selectAt = hold.location(in: scroller)
+                selectAt = hold.location(in: plotView)
             default:
                 selectLink?.invalidate()
                 selectLink = nil
@@ -970,7 +972,7 @@
                     hold.isEnabled = false
                     hold.isEnabled = true
                 }
-                let (one, other) = (span.location(ofTouch: 0, in: scroller), span.location(ofTouch: 1, in: scroller))
+                let (one, other) = (span.location(ofTouch: 0, in: plotView), span.location(ofTouch: 1, in: plotView))
                 let (a, b) = (value(at: one.x), value(at: other.x))
                 onSelectRange?((min(a, b), max(a, b)))
                 let (c, d) = (yValue(at: one.y), yValue(at: other.y))

@@ -112,13 +112,19 @@
         /// many as fit, as Swift Charts' does here (`Scrolling`), unless the card says how it scrolls.
         /// In `size` with names `nameWidth` wide where they're given, else as measured.
         private func scrolled(_ axes: ChartAxes, size: CGSize? = nil, nameWidth: Double? = nil) -> ChartAxes {
+            Self.scrolled(axes, marks, size: size ?? self.size, nameWidth: nameWidth ?? self.nameWidth)
+        }
+
+        /// `axes` in `size`, x's names `nameWidth` wide: along an axis of more categories than fit, scrolling through as
+        /// many as fit (`ChartHost` too).
+        package static func scrolled(_ axes: ChartAxes, _ marks: [ChartNode], size: CGSize, nameWidth: Double) -> ChartAxes {
             guard axes.scroll == nil else { return axes }
             let moving = Scrolling(
                 axes: axes,
-                columns: Self.categories(marks, "x"),
-                rows: Self.categories(marks, "y"),
-                size: size ?? self.size,
-                column: max(Self.band, (nameWidth ?? self.nameWidth) + 8)
+                columns: categories(marks, "x"),
+                rows: categories(marks, "y"),
+                size: size,
+                column: max(band, nameWidth + 8)
             )
             guard !moving.scroll.isEmpty else { return axes }
             var axes = axes
