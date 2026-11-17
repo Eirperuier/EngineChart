@@ -149,6 +149,12 @@
                 self.axes = axes
             }
 
+            /// Whether it ticks as a held finger moves on to another point: not where the card plays its own haptic.
+            public var selectionTicks: Bool {
+                get { axes.selectionTicks }
+                set { axes.selectionTicks = newValue }
+            }
+
             /// Whether it's drawn here: marks and axes only, nothing of the caller's views, nothing picked or scrolled.
             public var supported: Bool { refusal == nil }
 

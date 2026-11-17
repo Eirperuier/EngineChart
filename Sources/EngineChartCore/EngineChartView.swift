@@ -884,6 +884,8 @@
         /// a rule, a value, is the card's to draw. Told at most once a frame, and as the finger moves on to
         /// another of the first layer's points, with a tick, as Health's does; none, nothing is selected.
         var onSelect: ((Double?) -> Void)?
+        /// Whether it ticks as the finger moves on to another point: not where the card plays its own haptic.
+        var selectionTicks = true
         private let haptics = UISelectionFeedbackGenerator()
         private var selected: Int?
 
@@ -993,7 +995,7 @@
             let took = Lab.started()
             let x = start + at.x / pitch
             if let index = nearest(to: x), index != selected {
-                haptics.selectionChanged()
+                if selectionTicks { haptics.selectionChanged() }
                 selected = index
             }
             onSelect?(value(at: at.x))

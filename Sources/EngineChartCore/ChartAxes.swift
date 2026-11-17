@@ -413,6 +413,9 @@
         package var scrollTarget: ChartScrollTarget?
         /// `.chartXSelection(value: $picked)`'s binding.
         package var xSelection: ChartValue?
+        /// Whether the chart ticks as a held finger moves on to another point (`EngineChartView.selectionTicks`): not where the
+        /// card plays its own haptic for it (`.sensoryFeedback` on the chart), as Swift Charts plays none.
+        package var selectionTicks = true
         package var ySelection: ChartValue?
         package var angleSelection: ChartValue?
         /// `chartForegroundStyleScale(domain:range:)`'s colors, by series name.

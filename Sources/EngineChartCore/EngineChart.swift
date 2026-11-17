@@ -1377,6 +1377,7 @@
                 defer { Lab.note("update", since: took) }
                 Lab.mark("update")
                 let (drawn, visible, first, last, asked, opening) = prepared(shown)
+                shown.chart?.selectionTicks = axes.selectionTicks
                 if let switching = shown.switching {
                     (shown.visible, shown.drawn, shown.extent) = (visible, drawn, (first, last))
                     if drawn.fits { finishSwitch(from: switching.previous, in: container, shown, opening: opening) }
@@ -1943,6 +1944,7 @@
                 let setup = setup(drawn, visible: visible, extent: extent, opening: opening, shown)
                 let chart = EngineChartView(layers: [], visible: visible, opening: opening)
                 chart.configure(setup)
+                chart.selectionTicks = axes.selectionTicks
                 shown.written = (axes.x, axes.y)
                 if let place {
                     chart.onGeometry = { [weak place] geometry in
