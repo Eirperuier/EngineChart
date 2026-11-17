@@ -93,7 +93,7 @@
             (frames, late, longest, lost) = (0, 0, 0, 0)
             guard let file else { return }
             let note: [String: Any] = [
-                "seconds": seconds, "late": lateFrames, "busy": busy,
+                "seconds": seconds, "late": lateFrames, "busy": busy, "began": began,
                 "slowest_ms": Lab.slowest.mapValues { ($0 * 10).rounded() / 10 }, "counts": Lab.counts, "marks": Lab.marks,
             ]
             try? JSONSerialization.data(withJSONObject: note, options: .sortedKeys).write(to: file)  // a lab's note
