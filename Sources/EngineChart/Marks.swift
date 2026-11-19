@@ -65,13 +65,22 @@
         public func chartNodes(in place: ChartPlace) -> [ChartNode] { mark.chartNodes(in: place) }
     }
 
-    /// An area down from its line to 0 (stacked on those under it), or between `yStart` and `yEnd`; across x from
-    /// `xStart` to `xEnd` at `y`.
+    /// An area down from its line to 0 (stacked on those under it), an area for each `series`, or between `yStart`
+    /// and `yEnd`; across x from `xStart` to `xEnd` at `y`.
     public struct AreaMark: ChartContent {
         let mark: WrittenMark
 
-        public init(x: PlottableValue, y: PlottableValue, stacking: MarkStackingMethod = .standard) {
-            mark = WrittenMark("AreaMark", "AreaMark(x:y:stacking:)", ["x": x.value, "y": y.value, "stacking": stacking.value])
+        public init(
+            x: PlottableValue,
+            y: PlottableValue,
+            series: PlottableValue? = nil,
+            stacking: MarkStackingMethod = .standard
+        ) {
+            mark = WrittenMark(
+                "AreaMark",
+                "AreaMark(x:y:series:stacking:)",
+                ["x": x.value, "y": y.value, "series": series?.value, "stacking": stacking.value]
+            )
         }
 
         public init(x: PlottableValue, yStart: PlottableValue, yEnd: PlottableValue) {
