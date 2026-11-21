@@ -46,7 +46,7 @@
             // The engine draws every chart (docs/chart-engine.md §7): where WidgetKit draws too, its views drawn there
             // as they open (EngineStill).
             if EnginePie.holds(marks) {
-                ComfortableChart(rows: 0) { EnginePie(marks: marks, axes: engineAxes(axes)) }
+                ComfortableChart(rows: 0) { EnginePie(marks: marks, axes: engineAxes(axes), place: place) }
                     .modifier(EngineLayers(layers: axes.overlays, place: place, dates: false))
             } else {
                 // `chartPlotStyle`'s plot behind the marks, as high as it says (the x axis's labels under it).

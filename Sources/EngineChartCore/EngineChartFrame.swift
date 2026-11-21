@@ -175,9 +175,9 @@
         }
 
         private var proxy: ChartValue {
-            guard let geometry = place.geometry, let frame = plotFrame else {
-                return ChartOverlayView.value(size: .zero, frame: .zero, x: nil, y: nil)
-            }
+            guard let frame = plotFrame else { return ChartOverlayView.value(size: .zero, frame: .zero, x: nil, y: nil) }
+            // A pie's: its plot, no axes.
+            guard let geometry = place.geometry else { return ChartOverlayView.value(size: frame.size, frame: frame, x: nil, y: nil) }
             return Self.proxy(geometry, plot: frame, dates: dates, names: names)
         }
 

@@ -47,8 +47,8 @@
         /// What a finger on the pie picks (`chartAngleSelection(value:)`), and the whole it counts round.
         private var picked: (selection: Binding<ChartValue>, total: Double)?
 
-        /// A pie as `EnginePie` draws it: its sectors as large as fit in the middle of what's over its legend, its legend
-        /// at the bottom, leading, 3.2 under them; a finger on it picking the value under it, counted round from 12
+        /// A pie as `EnginePie` draws it: its sectors as large as fit in the middle of its plot, its legend where
+        /// `chartLegend(position:)` puts it (`EnginePie.layout`); a finger on it picking the value under it, counted round from 12
         /// o'clock, nil once it lifts.
         private func showPie(_ chart: Chart, size: CGSize) {
             for drawn in view.subviews where drawn is EngineChartView { drawn.removeFromSuperview() }
@@ -59,13 +59,13 @@
             if pie.superview !== view { view.insertSubview(pie, at: 0) }
             self.pie = pie
             pie.host = figure
-            var room = size.height
             let entries = chart.axes.legend == .hidden ? [] : EngineChart.legend(chart.marks, axes: chart.axes)
+            var plot = CGRect(origin: .zero, size: size)
             if entries.isEmpty {
                 pieLegend?.removeFromSuperview()
                 pieLegend = nil
             } else {
-                let legend = EngineLegendFigure(legend: EngineLegend(entries: entries))
+                let legend = EngineLegendFigure(legend: EngineLegend(entries: entries, down: EnginePie.beside(chart.axes)))
                 let shown = pieLegend ?? EngineFigureView(host: legend)
                 if shown.superview !== view { view.addSubview(shown) }
                 pieLegend = shown
@@ -73,11 +73,11 @@
                 let measured =
                     legend.size(ProposedViewSize(width: size.width, height: nil), traits: ChartTraits(collection: view.traitCollection))
                     ?? .zero
-                let height = min(measured.height, size.height)
-                shown.frame = CGRect(x: 0, y: size.height - height, width: min(measured.width, size.width), height: height)
-                room = max(size.height - height - 3.2, 0)
+                let (placedPlot, placed) = EnginePie.layout(size, legend: measured, axes: chart.axes)
+                plot = placedPlot
+                shown.frame = placed ?? .zero
             }
-            pie.frame = CGRect(x: 0, y: 0, width: size.width, height: room)
+            pie.frame = plot
             if let selection = ChartValues.binding(chart.axes.angleSelection) {
                 picked = (selection, sectors.map(\.value).reduce(0, +))
                 if picking == nil {
