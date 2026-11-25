@@ -768,7 +768,8 @@
             if !rows.isEmpty {
                 // Each row's bar stands in it from its top, the first row the top one; Swift Charts' bars
                 // take 0.7 of what's under the name (iOS 27, measured), and so do rectangles at a name.
-                for index in layers.indices {
+                // Not marks up the plot's whole height (`RectangleMark(xStart:xEnd:)`): their y is a share of it, 0 to 1.
+                for index in layers.indices where !layers[index].yInPlot {
                     layers[index].y = layers[index].y.map { Double(rows.count) - $0 }
                     if layers[index].kind == .row { layers[index].barWidth = layers[index].barWidth ?? .ratio(0.7) }
                     if layers[index].rectBandHeight != nil { layers[index].base = layers[index].y.map { $0 - 1 } }
