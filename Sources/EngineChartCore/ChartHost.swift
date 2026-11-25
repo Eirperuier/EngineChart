@@ -190,13 +190,15 @@
             /// Its names of categories up y: as many rows as it may be as high as (`size`).
             public var rows: Int { ChartView.categories(marks, "y") }
 
-            /// Its size for `proposal`, as `ChartView` takes it: the room it's offered, and offered no height or all
-            /// there is, no taller than reads well (`ComfortableChart`), or than its `rows` of names up y take.
+            /// Its size for `proposal`, as `ChartView` takes it: the room it's offered; offered all there is, no taller
+            /// than reads well, or than its `rows` of names up y take; offered no height, half its width or its rows'
+            /// (`ComfortableChart`).
             /// The same for every chart of as many rows, so measured on any thread (a list measures its cards side by
             /// side).
             public nonisolated static func size(width: CGFloat?, height: CGFloat?, rows: Int = 0) -> CGSize {
                 let width = width ?? 0
-                if let height, height.isFinite { return CGSize(width: width, height: height) }
+                guard let height else { return CGSize(width: width, height: max(ComfortableChart.natural(width, rows: rows), 1)) }
+                if height.isFinite { return CGSize(width: width, height: height) }
                 return CGSize(width: width, height: max(ComfortableChart.most(width, rows: rows), 1))
             }
         }

@@ -288,10 +288,12 @@
         }
     }
 
-    /// A chart asked how tall it would be, offered no height or all there is (AutoLayout sharing out spare height,
-    /// a scroll view), is no taller than reads well: three quarters of its width, or room for each category down its
-    /// side. Past that, bars and lines only stretch, so the height beyond goes to what's around it. Given a height,
-    /// `.frame(height: 120)` or a stack's share, it takes it, as Swift Charts' does.
+    /// A chart offered all there is (AutoLayout sharing out spare height, a scroll view) is no taller than reads well:
+    /// three quarters of its width, or room for each category down its side. Past that, bars and lines only stretch,
+    /// so the height beyond goes to what's around it. Offered no height (a card as tall as it draws, a stack measuring
+    /// it), it's half its width, or as tall as its categories take: not the 10 points a view offered nothing is,
+    /// a line under its axis. Given a height, `.frame(height: 120)` or a stack's share, it takes it, as Swift Charts'
+    /// does.
     package struct ComfortableChart: Layout {
         package var rows: Int
 
@@ -302,11 +304,16 @@
         /// The most it's as high at `width`, `rows` of names up y: on any thread.
         package nonisolated static func most(_ width: CGFloat, rows: Int) -> CGFloat { max(width * 0.75, CGFloat(rows) * 28) }
 
+        /// How high it is at `width` offered no height, `rows` of names up y: on any thread.
+        package nonisolated static func natural(_ width: CGFloat, rows: Int) -> CGFloat { max(width * 0.5, CGFloat(rows) * 28) }
+
         package func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
             guard let chart = subviews.first else { return .zero }
             let size = chart.sizeThatFits(proposal)
-            guard proposal.width != nil, proposal.height.map({ !$0.isFinite }) ?? true else { return size }
-            return CGSize(width: size.width, height: min(size.height, max(most(size.width), 1)))
+            guard proposal.width != nil else { return size }
+            guard let height = proposal.height else { return CGSize(width: size.width, height: max(Self.natural(size.width, rows: rows), 1)) }
+            guard !height.isFinite else { return CGSize(width: size.width, height: min(size.height, max(most(size.width), 1))) }
+            return size
         }
 
         package func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
