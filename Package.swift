@@ -2,7 +2,6 @@
 
 import PackageDescription
 
-// Keep in sync across Packages/*/Package.swift (checked by Scripts/check.sh).
 let swiftSettings: [SwiftSetting] = [
     .enableUpcomingFeature("ExistentialAny"),
     .enableUpcomingFeature("InternalImportsByDefault"),
@@ -13,10 +12,9 @@ let swiftSettings: [SwiftSetting] = [
     .treatAllWarnings(as: .error),
 ]
 
-/// floo's chart engine (docs/chart-engine.md): Swift Charts' marks, modifiers and axes drawn by an engine of
-/// floo's own, with what Swift Charts can't (`joined`, `blendMode`, Health's looks). A package of its own, apart
-/// from the cards: the cards' renderer (CardUI) is one caller of it, writing its charts in the card language; an
-/// app calls it in Swift.
+/// A chart engine: Swift Charts' marks, modifiers and axes drawn by an engine of its own, with what Swift Charts
+/// can't (`joined`, `blendMode`, Health's looks). Apps write charts in Swift as Swift Charts writes them; other
+/// callers (floo's cards) describe them as data (`ChartNode`).
 let package = Package(
     name: "EngineChart",
     platforms: [.iOS(.v18), .macOS(.v15), .watchOS(.v11)],
@@ -33,8 +31,8 @@ let package = Package(
         // anywhere (`PlotScene`, `EngineDrawing`). It doesn't import Swift Charts, so what calls it doesn't load it.
         // Apple-only: its sources compile to nothing where SwiftUI is missing.
         .target(name: "EngineChartCore", dependencies: ["ChartEngine"]),
-        // What a lab times the engine with (`ChartEngineLab`, `ChartEngineScopes`, `FrameMonitor`): linked only by PageLab,
-        // never in an app.
+        // What a lab times the engine with (`ChartEngineLab`, `ChartEngineScopes`, `FrameMonitor`): linked only by a lab app,
+        // never in a shipping one.
         .target(name: "EngineChartLab", dependencies: ["EngineChartCore", "ChartEngine"]),
         // Charts written in Swift as Swift Charts writes them (`Chart { BarMark(…) }.chartXAxis { … }`), drawn by the
         // engine, in SwiftUI or UIKit (`ChartUIView`). It doesn't import Swift Charts: its names are its own.

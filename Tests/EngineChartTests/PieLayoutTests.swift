@@ -6,7 +6,8 @@ import Testing
 
 /// A pie's plot and legend where `chartLegend(position:alignment:spacing:)` puts them, as Swift Charts measured
 /// (iOS 27, 390 by 200, four names, the legend 79.3 by 77.3 down the side, 284 by 14.1 under or over).
-@Suite struct PieLayoutTests {
+/// On the main actor: SwiftUI's alignments trap off it (Xcode 27.2).
+@MainActor @Suite struct PieLayoutTests {
     func axes(_ position: String, _ alignment: Alignment? = nil, spacing: Double? = nil) -> ChartAxes {
         var axes = ChartAxes()
         axes.legendPosition = position
